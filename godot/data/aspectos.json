@@ -1,0 +1,1072 @@
+{
+ "leon": [
+  {
+   "n": "Rey Rojo",
+   "r": "legendaria",
+   "uni": "c8102e",
+   "props": [
+    {
+     "t": "capa",
+     "c": "d4142e",
+     "b": "ffd23a",
+     "forro": "5a0a14"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Kragor de Oro",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Rey del Invierno",
+   "r": "epica",
+   "uni": "e8f0ff",
+   "props": [
+    {
+     "t": "capa",
+     "c": "f4f6ff",
+     "b": "9fd8ff",
+     "forro": "6a88c0"
+    },
+    {
+     "t": "bufanda",
+     "c": "3a7bd5"
+    }
+   ],
+   "fx": "hielo"
+  }
+ ],
+ "turbo": [
+  {
+   "n": "Volt Neón",
+   "r": "epica",
+   "mat": "neon",
+   "brillo": "ffe94a",
+   "fx": "chispas"
+  },
+  {
+   "n": "Volt Olímpico",
+   "r": "legendaria",
+   "uni": "f6f6f6",
+   "props": [
+    {
+     "t": "laurel",
+     "c": "ffd23a"
+    },
+    {
+     "t": "capa",
+     "c": "ffffff",
+     "b": "ffd23a",
+     "largo": 0.4,
+     "vuelo": 1.6,
+     "forro": "c8c8d8"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Volt Tormenta",
+   "r": "legendaria",
+   "mat": "fantasma",
+   "brillo": "4fb8ff",
+   "fx": "chispas"
+  }
+ ],
+ "nebula": [
+  {
+   "n": "Supernova",
+   "r": "legendaria",
+   "sw": [
+    {
+     "h": 0.78,
+     "w": 0.1,
+     "s": 0.2,
+     "v": 0.1,
+     "c": "ff6a2a"
+    }
+   ],
+   "uni": "3a0a10",
+   "fx": "fuego"
+  },
+  {
+   "n": "Eclipse",
+   "r": "legendaria",
+   "sw": [
+    {
+     "h": 0.78,
+     "w": 0.1,
+     "s": 0.2,
+     "v": 0.1,
+     "c": "1a1430"
+    }
+   ],
+   "uni": "0c0c18",
+   "props": [
+    {
+     "t": "aureola",
+     "c": "ffd23a"
+    }
+   ],
+   "fx": "estrellas"
+  },
+  {
+   "n": "Aurora",
+   "r": "epica",
+   "sw": [
+    {
+     "h": 0.78,
+     "w": 0.1,
+     "s": 0.2,
+     "v": 0.1,
+     "c": "2ae8b8"
+    }
+   ],
+   "uni": "0e5a6a",
+   "props": [
+    {
+     "t": "capa",
+     "c": "5affd8",
+     "b": "c8fff0",
+     "forro": "1a8a8a",
+     "vuelo": 2.2
+    }
+   ],
+   "fx": "estrellas"
+  }
+ ],
+ "zurdito": [
+  {
+   "n": "Tormenta de Arena",
+   "r": "epica",
+   "uni": "c9a060",
+   "props": [
+    {
+     "t": "bufanda",
+     "c": "e8c890",
+     "cola": true
+    }
+   ],
+   "fx": "arena"
+  },
+  {
+   "n": "Príncipe del Desierto",
+   "r": "legendaria",
+   "uni": "f4f0e6",
+   "props": [
+    {
+     "t": "gorrotur",
+     "c": "f8f4ea",
+     "c2": "e8243c"
+    },
+    {
+     "t": "cadena",
+     "c": "ffd23a",
+     "c2": "e8243c"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Ladrón Nocturno",
+   "r": "rara",
+   "uni": "1a2050",
+   "fx": "monedas"
+  }
+ ],
+ "reina": [
+  {
+   "n": "Reina Sombra",
+   "r": "epica",
+   "uni": "18141f",
+   "fx": "humo"
+  },
+  {
+   "n": "Reina Dorada",
+   "r": "legendaria",
+   "uni": "f2b81e",
+   "props": [
+    {
+     "t": "capa",
+     "c": "ffd23a",
+     "b": "fff6c0",
+     "forro": "a06a00"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Reina Cristal",
+   "r": "legendaria",
+   "mat": "hielo",
+   "props": [
+    {
+     "t": "hombreras",
+     "c": "bfefff",
+     "hielo": true
+    },
+    {
+     "t": "capa",
+     "c": "bfeaff",
+     "b": "ffffff",
+     "forro": "6ab8e8"
+    }
+   ],
+   "fx": "hielo"
+  }
+ ],
+ "malabares": [
+  {
+   "n": "Carnaval",
+   "r": "epica",
+   "uni": "ffd200",
+   "props": [
+    {
+     "t": "flores",
+     "c": "ff4f8b"
+    }
+   ],
+   "fx": "confeti"
+  },
+  {
+   "n": "Disco",
+   "r": "epica",
+   "mat": "metal",
+   "metal": "plata",
+   "props": [
+    {
+     "t": "cadena",
+     "c": "ffd23a",
+     "c2": "ffd23a"
+    }
+   ],
+   "fx": "estrellas"
+  },
+  {
+   "n": "Playa",
+   "r": "rara",
+   "uni": "ff8a1a",
+   "props": [
+    {
+     "t": "flores",
+     "c": "ff4f8b"
+    }
+   ],
+   "fx": "burbujas"
+  }
+ ],
+ "muralla": [
+  {
+   "n": "Volcánico",
+   "r": "legendaria",
+   "mat": "lava",
+   "brillo": "ff6a1a",
+   "fx": "fuego"
+  },
+  {
+   "n": "Jade",
+   "r": "epica",
+   "mat": "metal",
+   "metal": "jade",
+   "fx": "estrellas"
+  },
+  {
+   "n": "Glaciar",
+   "r": "epica",
+   "mat": "hielo",
+   "fx": "hielo"
+  }
+ ],
+ "ciclon": [
+  {
+   "n": "Sombra",
+   "r": "epica",
+   "uni": "141418",
+   "props": [
+    {
+     "t": "bufanda",
+     "c": "d4142e",
+     "cola": true
+    }
+   ],
+   "fx": "humo"
+  },
+  {
+   "n": "Sakura",
+   "r": "epica",
+   "uni": "fff0f6",
+   "props": [
+    {
+     "t": "cinta",
+     "c": "ff8ac0"
+    }
+   ],
+   "fx": "petalos"
+  },
+  {
+   "n": "Dragón",
+   "r": "legendaria",
+   "uni": "c8102e",
+   "props": [
+    {
+     "t": "hombreras",
+     "c": "ffd23a"
+    },
+    {
+     "t": "cinturon",
+     "c": "6a0a14",
+     "c2": "ffd23a"
+    }
+   ],
+   "fx": "fuego"
+  }
+ ],
+ "ruleta": [
+  {
+   "n": "Campeón de la Arena",
+   "r": "legendaria",
+   "uni": "6a1ab8",
+   "sw": [
+    {
+     "h": 0.0,
+     "w": 0.04,
+     "s": 0.55,
+     "v": 0.3,
+     "c": "2a6aff"
+    }
+   ],
+   "props": [
+    {
+     "t": "laurel",
+     "c": "ffd23a"
+    },
+    {
+     "t": "capa",
+     "c": "8a2ae0",
+     "b": "ffd23a",
+     "forro": "3a0a6a"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Estatua de Bronce",
+   "r": "epica",
+   "mat": "metal",
+   "metal": "bronce",
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Legionario",
+   "r": "epica",
+   "uni": "b8141e",
+   "sw": [
+    {
+     "h": 0.0,
+     "w": 0.04,
+     "s": 0.55,
+     "v": 0.3,
+     "c": "ffd23a"
+    }
+   ],
+   "props": [
+    {
+     "t": "penacho",
+     "c": "d4142e"
+    },
+    {
+     "t": "cinturon",
+     "c": "5a3a1a",
+     "c2": "ffd23a"
+    }
+   ]
+  }
+ ],
+ "valkiria": [
+  {
+   "n": "Aurora",
+   "r": "legendaria",
+   "props": [
+    {
+     "t": "alas",
+     "c": "8af0ff"
+    }
+   ],
+   "fx": "estrellas"
+  },
+  {
+   "n": "Escudo de Hielo",
+   "r": "epica",
+   "sw": [
+    {
+     "blancos": true,
+     "v": 0.7,
+     "smax": 0.12,
+     "c": "bfe6ff"
+    }
+   ],
+   "props": [
+    {
+     "t": "hombreras",
+     "c": "bfefff",
+     "hielo": true
+    },
+    {
+     "t": "capa",
+     "c": "f4f8ff",
+     "b": "8fd8ff",
+     "forro": "6a90c0"
+    }
+   ],
+   "fx": "hielo"
+  },
+  {
+   "n": "Valkiria Dorada",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "chispas_oro"
+  }
+ ],
+ "vampira": [
+  {
+   "n": "Condesa",
+   "r": "legendaria",
+   "uni": "141018",
+   "props": [
+    {
+     "t": "capa",
+     "c": "1a0a14",
+     "b": "d4142e",
+     "forro": "b8101e",
+     "cuello": 0.06
+    }
+   ],
+   "fx": "murcielagos"
+  },
+  {
+   "n": "Luna de Sangre",
+   "r": "epica",
+   "uni": "6a0a14",
+   "fx": "murcielagos"
+  },
+  {
+   "n": "Gótica Neón",
+   "r": "epica",
+   "mat": "neon",
+   "brillo": "c84dff",
+   "fx": "estrellas"
+  }
+ ],
+ "remiendo": [
+  {
+   "n": "Alto Voltaje",
+   "r": "epica",
+   "uni": "2a2a38",
+   "fx": "chispas"
+  },
+  {
+   "n": "Retazos",
+   "r": "rara",
+   "uni": "d8a020",
+   "fx": "confeti"
+  },
+  {
+   "n": "Noche de Brujas",
+   "r": "epica",
+   "uni": "ff7a10",
+   "fx": "humo_verde"
+  }
+ ],
+ "vikingo": [
+  {
+   "n": "La Forja",
+   "r": "epica",
+   "mat": "lava",
+   "brillo": "ff8a1a",
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Escarcha",
+   "r": "epica",
+   "sw": [
+    {
+     "h": 0.05,
+     "w": 0.06,
+     "s": 0.4,
+     "v": 0.2,
+     "c": "8fd8ff"
+    }
+   ],
+   "uni": "e8f4ff",
+   "fx": "hielo"
+  },
+  {
+   "n": "Rey de la Montaña",
+   "r": "legendaria",
+   "uni": "5a3a1a",
+   "props": [
+    {
+     "t": "corona",
+     "c": "9aa4b0",
+     "gema": "3ab8ff"
+    },
+    {
+     "t": "capa",
+     "c": "8a5a2a",
+     "b": "e8dcc0",
+     "forro": "4a2a10"
+    }
+   ]
+  }
+ ],
+ "rey": [
+  {
+   "n": "Obsidiana",
+   "r": "epica",
+   "mat": "metal",
+   "metal": "obsidiana",
+   "fx": "estrellas"
+  },
+  {
+   "n": "Sol de Oro",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "props": [
+    {
+     "t": "aureola",
+     "c": "ffd23a"
+    }
+   ],
+   "fx": "luz"
+  },
+  {
+   "n": "Inframundo",
+   "r": "epica",
+   "mat": "fantasma",
+   "brillo": "4fff8a",
+   "fx": "humo_verde"
+  }
+ ],
+ "momia": [
+  {
+   "n": "Faraón Dorado",
+   "r": "legendaria",
+   "uni": "1a3aa0",
+   "props": [
+    {
+     "t": "corona",
+     "c": "ffd23a",
+     "gema": "1f8fff",
+     "k": 0.48
+    },
+    {
+     "t": "collar",
+     "c": "ffd23a",
+     "c2": "3ab8ff"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Esmeralda",
+   "r": "epica",
+   "sw": [
+    {
+     "h": 0.13,
+     "w": 0.06,
+     "s": 0.3,
+     "v": 0.3,
+     "c": "7dffb0"
+    }
+   ],
+   "uni": "0e5a3a",
+   "fx": "humo_verde"
+  },
+  {
+   "n": "Tormenta de Arena",
+   "r": "rara",
+   "uni": "c9a060",
+   "fx": "arena"
+  }
+ ],
+ "zombi": [
+  {
+   "n": "Radiactivo",
+   "r": "epica",
+   "mat": "neon",
+   "brillo": "7dff3a",
+   "fx": "burbujas"
+  },
+  {
+   "n": "Fiestero",
+   "r": "rara",
+   "uni": "ff4f8b",
+   "props": [
+    {
+     "t": "gorrofiesta",
+     "c": "3ab8ff",
+     "c2": "ffd23a"
+    }
+   ],
+   "fx": "confeti"
+  },
+  {
+   "n": "Esqueleto",
+   "r": "epica",
+   "uni": "141418",
+   "sw": [
+    {
+     "h": 0.3,
+     "w": 0.1,
+     "s": 0.2,
+     "v": 0.2,
+     "c": "e8e4d8"
+    }
+   ],
+   "fx": "humo"
+  }
+ ],
+ "yeti": [
+  {
+   "n": "Navideño",
+   "r": "epica",
+   "uni": "c8102e",
+   "props": [
+    {
+     "t": "gorro",
+     "c": "d4142e",
+     "c2": "ffffff"
+    },
+    {
+     "t": "bufanda",
+     "c": "1a8a3a",
+     "franja": "ffffff"
+    }
+   ],
+   "fx": "hielo"
+  },
+  {
+   "n": "Mora",
+   "r": "rara",
+   "blancos": true,
+   "sw": [
+    {
+     "blancos": true,
+     "v": 0.55,
+     "smax": 0.25,
+     "c": "e08ae8"
+    }
+   ],
+   "fx": "estrellas"
+  },
+  {
+   "n": "Glaciar",
+   "r": "epica",
+   "sw": [
+    {
+     "blancos": true,
+     "v": 0.55,
+     "smax": 0.25,
+     "c": "9fdcff"
+    }
+   ],
+   "uni": "e8f4ff",
+   "fx": "hielo"
+  }
+ ],
+ "toro": [
+  {
+   "n": "Rodeo",
+   "r": "rara",
+   "uni": "8a4a1a",
+   "props": [
+    {
+     "t": "cinturon",
+     "c": "4a2a10",
+     "c2": "ffd23a"
+    },
+    {
+     "t": "collar",
+     "c": "d4142e",
+     "c2": "ffd23a"
+    }
+   ]
+  },
+  {
+   "n": "Toro de Hierro",
+   "r": "epica",
+   "mat": "metal",
+   "metal": "hierro",
+   "fx": "chispas"
+  },
+  {
+   "n": "Infernal",
+   "r": "legendaria",
+   "mat": "lava",
+   "brillo": "ff3a1a",
+   "fx": "fuego"
+  }
+ ],
+ "cazador": [
+  {
+   "n": "Fantasma",
+   "r": "legendaria",
+   "mat": "fantasma",
+   "brillo": "6affb0",
+   "fx": "humo_verde"
+  },
+  {
+   "n": "Almirante",
+   "r": "epica",
+   "uni": "1a2a6a",
+   "props": [
+    {
+     "t": "tricornio",
+     "c": "1a1a28",
+     "c2": "ffd23a"
+    },
+    {
+     "t": "capa",
+     "c": "1f3a8a",
+     "b": "ffd23a",
+     "forro": "0a1440"
+    },
+    {
+     "t": "hombreras",
+     "c": "ffd23a"
+    }
+   ]
+  },
+  {
+   "n": "De las Profundidades",
+   "r": "epica",
+   "uni": "0aa0a0",
+   "fx": "burbujas"
+  }
+ ],
+ "perro": [
+  {
+   "n": "Lunar",
+   "r": "epica",
+   "sw": [
+    {
+     "blancos": true,
+     "v": 0.3,
+     "smax": 0.2,
+     "c": "e4ecff"
+    }
+   ],
+   "uni": "1a2a6a",
+   "fx": "estrellas"
+  },
+  {
+   "n": "Sombra",
+   "r": "epica",
+   "mat": "sombra",
+   "brillo": "ff2a3a",
+   "fx": "humo"
+  },
+  {
+   "n": "Ártico",
+   "r": "rara",
+   "uni": "e8f4ff",
+   "props": [
+    {
+     "t": "bufanda",
+     "c": "3a7bd5",
+     "franja": "ffffff"
+    }
+   ],
+   "fx": "hielo"
+  }
+ ],
+ "sangre": [
+  {
+   "n": "Fuego Azul",
+   "r": "legendaria",
+   "sw": [
+    {
+     "h": 0.0,
+     "w": 0.06,
+     "s": 0.4,
+     "v": 0.2,
+     "c": "2a6aff"
+    },
+    {
+     "h": 0.1,
+     "w": 0.06,
+     "s": 0.4,
+     "v": 0.3,
+     "c": "8fe8ff"
+    }
+   ],
+   "uni": "0a1440",
+   "fx": "fuego_azul"
+  },
+  {
+   "n": "Dorado",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "fuego"
+  },
+  {
+   "n": "Sombra",
+   "r": "epica",
+   "sw": [
+    {
+     "h": 0.0,
+     "w": 0.06,
+     "s": 0.4,
+     "v": 0.2,
+     "c": "2a1a3a"
+    },
+    {
+     "h": 0.1,
+     "w": 0.06,
+     "s": 0.4,
+     "v": 0.3,
+     "c": "c84dff"
+    }
+   ],
+   "uni": "141018",
+   "fx": "fuego_morado"
+  }
+ ],
+ "expreso": [
+  {
+   "n": "Carmesí",
+   "r": "epica",
+   "uni": "c8102e",
+   "props": [
+    {
+     "t": "capa",
+     "c": "d4142e",
+     "b": "f4f4f4",
+     "largo": 0.42,
+     "vuelo": 1.5,
+     "forro": "5a0a14"
+    }
+   ]
+  },
+  {
+   "n": "Mosquetero Real",
+   "r": "legendaria",
+   "uni": "1f4fd8",
+   "props": [
+    {
+     "t": "capa",
+     "c": "2a5ae8",
+     "b": "ffd23a",
+     "forro": "0a1a60"
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Duelo de Oro",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "chispas_oro"
+  }
+ ],
+ "goblin": [
+  {
+   "n": "Tesorero",
+   "r": "epica",
+   "uni": "6a1ab8",
+   "props": [
+    {
+     "t": "cadena",
+     "c": "ffd23a",
+     "c2": "ffd23a"
+    }
+   ],
+   "fx": "monedas"
+  },
+  {
+   "n": "Ninja",
+   "r": "epica",
+   "uni": "141418",
+   "props": [
+    {
+     "t": "cinta",
+     "c": "141418"
+    }
+   ],
+   "fx": "humo"
+  },
+  {
+   "n": "Rey Goblin",
+   "r": "legendaria",
+   "uni": "4a1a8a",
+   "props": [
+    {
+     "t": "corona",
+     "c": "ffd23a"
+    },
+    {
+     "t": "capa",
+     "c": "6a2ad0",
+     "b": "ffd23a",
+     "forro": "2a0a5a"
+    }
+   ],
+   "fx": "chispas_oro"
+  }
+ ],
+ "duende": [
+  {
+   "n": "Arcoíris",
+   "r": "epica",
+   "fx": "arcoiris"
+  },
+  {
+   "n": "De Oro",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "monedas"
+  },
+  {
+   "n": "Navideño",
+   "r": "rara",
+   "uni": "c8102e",
+   "sw": [
+    {
+     "h": 0.33,
+     "w": 0.06,
+     "s": 0.4,
+     "v": 0.2,
+     "c": "c8102e"
+    }
+   ],
+   "props": [
+    {
+     "t": "bufanda",
+     "c": "1a8a3a",
+     "franja": "ffffff"
+    }
+   ],
+   "fx": "hielo"
+  }
+ ],
+ "hongo": [
+  {
+   "n": "Venenoso",
+   "r": "epica",
+   "sw": [
+    {
+     "h": 0.0,
+     "w": 0.05,
+     "s": 0.4,
+     "v": 0.2,
+     "c": "8a2ae0"
+    }
+   ],
+   "uni": "1a6a2a",
+   "fx": "esporas"
+  },
+  {
+   "n": "Dorado",
+   "r": "legendaria",
+   "sw": [
+    {
+     "h": 0.0,
+     "w": 0.05,
+     "s": 0.4,
+     "v": 0.2,
+     "c": "ffc81a"
+    }
+   ],
+   "uni": "f2b81e",
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Bioluminiscente",
+   "r": "epica",
+   "mat": "neon",
+   "brillo": "3ae8ff",
+   "fx": "esporas"
+  }
+ ],
+ "monje": [
+  {
+   "n": "Estatua Dorada",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "luz"
+  },
+  {
+   "n": "Iluminado",
+   "r": "legendaria",
+   "uni": "ff9a1a",
+   "props": [
+    {
+     "t": "aureola",
+     "c": "fff2a0"
+    }
+   ],
+   "fx": "luz"
+  },
+  {
+   "n": "Montaña Nevada",
+   "r": "rara",
+   "uni": "8a1a1a",
+   "props": [
+    {
+     "t": "bufanda",
+     "c": "e8a020"
+    }
+   ],
+   "fx": "hielo"
+  }
+ ],
+ "campeon": [
+  {
+   "n": "Leyenda",
+   "r": "legendaria",
+   "uni": "f6f6f6",
+   "props": [
+    {
+     "t": "collar",
+     "c": "ffd23a",
+     "c2": "ffd23a"
+    },
+    {
+     "t": "capa",
+     "c": "ffffff",
+     "b": "ffd23a",
+     "forro": "d8c890",
+     "largo": 0.5
+    }
+   ],
+   "fx": "chispas_oro"
+  },
+  {
+   "n": "Retro",
+   "r": "rara",
+   "uni": "e8601a",
+   "props": [
+    {
+     "t": "cinta",
+     "c": "ffffff"
+    }
+   ]
+  },
+  {
+   "n": "Trofeo",
+   "r": "legendaria",
+   "mat": "metal",
+   "metal": "oro",
+   "fx": "chispas_oro"
+  }
+ ]
+}

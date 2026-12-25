@@ -1,0 +1,218 @@
+[
+{
+"id": "leon",
+"n": "Kragor",
+"t": "Rey bárbaro",
+"pos": "DEL",
+"r": "epica",
+"est": 1.06
+},
+{
+"id": "turbo",
+"n": "Volt",
+"t": "Semidiós del rayo",
+"pos": "DEL",
+"r": "legendaria",
+"est": 0.92
+},
+{
+"id": "zurdito",
+"n": "Simún",
+"t": "Ladrón del desierto",
+"pos": "DEL",
+"r": "legendaria",
+"est": 0.93
+},
+{
+"id": "nebula",
+"n": "Nébula",
+"t": "Hechicera cósmica",
+"pos": "MED",
+"r": "legendaria",
+"est": 0.95
+},
+{
+"id": "reina",
+"n": "Reina",
+"t": "Reina del hielo",
+"pos": "DEL",
+"r": "legendaria",
+"est": 0.9
+},
+{
+"id": "malabares",
+"n": "Ginga",
+"t": "Maestro de capoeira",
+"pos": "MED",
+"r": "legendaria",
+"est": 0.96
+},
+{
+"id": "muralla",
+"n": "Golem",
+"t": "Gólem de piedra",
+"pos": "POR",
+"r": "legendaria",
+"est": 1.25
+},
+{
+"id": "ciclon",
+"n": "Kenshi",
+"t": "Samurái ronin",
+"pos": "DEF",
+"r": "epica",
+"est": 1.0
+},
+{
+"id": "ruleta",
+"n": "Maximus",
+"t": "Gladiador",
+"pos": "MED",
+"r": "epica",
+"est": 1.05
+},
+{
+"id": "valkiria",
+"n": "Valkiria",
+"t": "Guerrera del norte",
+"pos": "DEF",
+"r": "epica",
+"est": 1.0
+},
+{
+"id": "vampira",
+"n": "Vampira",
+"t": "Condesa de la noche",
+"pos": "DEL",
+"r": "epica",
+"est": 0.88
+},
+{
+"id": "remiendo",
+"n": "Remiendo",
+"t": "Monstruo cosido",
+"pos": "DEF",
+"r": "epica",
+"est": 1.15
+},
+{
+"id": "vikingo",
+"n": "Thorin",
+"t": "Enano vikingo",
+"pos": "DEF",
+"r": "rara",
+"est": 0.78
+},
+{
+"id": "rey",
+"n": "Anubis",
+"t": "Dios chacal",
+"pos": "DEL",
+"r": "rara",
+"est": 1.08
+},
+{
+"id": "momia",
+"n": "Momia",
+"t": "Faraón vendado",
+"pos": "DEF",
+"r": "rara",
+"est": 0.95
+},
+{
+"id": "zombi",
+"n": "Zombi",
+"t": "Muerto viviente",
+"pos": "DEF",
+"r": "rara",
+"est": 0.97
+},
+{
+"id": "yeti",
+"n": "Yeti",
+"t": "Bestia de las nieves",
+"pos": "MED",
+"r": "rara",
+"est": 1.2
+},
+{
+"id": "toro",
+"n": "Tauro",
+"t": "Minotauro",
+"pos": "MED",
+"r": "comun",
+"est": 1.15
+},
+{
+"id": "cazador",
+"n": "Barbanegra",
+"t": "Pirata capitán",
+"pos": "DEL",
+"r": "comun",
+"est": 1.02
+},
+{
+"id": "perro",
+"n": "Fenrir",
+"t": "Hombre lobo",
+"pos": "MED",
+"r": "comun",
+"est": 1.08
+},
+{
+"id": "sangre",
+"n": "Azazel",
+"t": "Demonio de fuego",
+"pos": "DEF",
+"r": "comun",
+"est": 1.12
+},
+{
+"id": "expreso",
+"n": "Duelo",
+"t": "Mosquetero",
+"pos": "DEF",
+"r": "comun",
+"est": 0.96
+},
+{
+"id": "goblin",
+"n": "Goblin",
+"t": "Ladronzuelo verde",
+"pos": "MED",
+"r": "comun",
+"est": 0.7
+},
+{
+"id": "duende",
+"n": "Duende",
+"t": "Duende de la suerte",
+"pos": "MED",
+"r": "comun",
+"est": 0.72
+},
+{
+"id": "hongo",
+"n": "Hongo",
+"t": "Hongo feliz",
+"pos": "MED",
+"r": "comun",
+"est": 0.7
+},
+{
+"id": "monje",
+"n": "Monje",
+"t": "Monje del templo",
+"pos": "DEF",
+"r": "comun",
+"est": 0.9
+},
+{
+"id": "campeon",
+"n": "Campeón",
+"t": "Campeón del torneo",
+"pos": "DEL",
+"r": "comun",
+"est": 0.96
+}
+]
