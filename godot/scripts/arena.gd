@@ -289,8 +289,8 @@ func setup(name: String, soleado := false) -> void:
 			mi.set_surface_override_material(si, conv[m])
 			if m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or "_add" in String(m.resource_name): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if sunny: _sunny_fix(sc)
-	if E.has("bordo"): _bordo(Color(E.bordo))   # bordo grueso y bajo pegado a la línea (como la referencia del volcán)
-	if not E.has("bordo") or E.get("doble_valla", false): _glow_fence(Color(E.get("valla", "#ffcf3a")), 0.95 if E.has("bordo") else 0.0)   # reja (detrás del bordo si hay los dos)
+	if E.has("bordo"): _bordo(Color(E.bordo).darkened(.45))   # bordo grueso y bajo pegado a la línea (como la referencia del volcán)
+	_glow_fence()   # muro de energía justo desde la línea
 	if E.get("tierra", false): _tierra()
 	if E.get("mar", false): _mar()
 	if E.has("rocas"): _rocas(Color(E.rocas))
@@ -410,24 +410,38 @@ func _sunny_fix(sc: Node) -> void:
 			for si in mi.mesh.get_surface_count(): mi.set_surface_override_material(si, m)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-# reja eléctrica alrededor de la cancha (22 nov, como la de Strikers): va pegada a la línea de la orilla, con la misma curva en las esquinas
-# (donde rebota el balón: Sim.HW, Sim.L y Sim.CR), con hueco en las porterías. Tablero sólido abajo, malla de escamas arriba y borde brillante.
-func _glow_fence(col: Color, atras := 0.0) -> void:
-	var H := 1.6; var hx := Sim.L + 0.05 + atras; var hz := Sim.HW + 0.05 + atras; var R := Sim.CR + 0.05 + atras
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/reja.gdshader"); m.set_shader_parameter("col", col); m.set_shader_parameter("alto", H); m.set_shader_parameter("patron", int(E.get("patron", 0)))
-	m.render_priority = 1
-	# contorno: rectángulo redondeado, puntos cada ~0.3 m
-	var pts: Array[Vector3] = []
+# muro de energía alrededor de la cancha (v339, aprobado): cristal recto desde la línea, misma curva en las esquinas (donde rebota el balón),
+# con hueco en las porterías. Cada arena su color y su forma (ver shaders/muro.gdshader). No hace sombra ni lleva borde arriba.
+const MURO := {"campo": ["#1e96ff", 0], "bosque": ["#16f08c", 1], "volcan": ["#ff3a10", 2], "mansion": ["#b02cff", 3], "tundra": ["#38c4ff", 4],
+	"playa": ["#00e4dc", 5], "desierto": ["#ff5410", 6], "pueblo": ["#ffc400", 7], "leyendas": ["#ffa800", 8]}
+var muro_mat: ShaderMaterial; var muro_g := PackedVector4Array(); var muro_i := 0
+func muro_golpe(p: Vector3) -> void:   # el balón (o un titán) pegó ahí: onda de luz
+	if muro_mat == null: return
+	muro_g[muro_i] = Vector4(p.x, p.y, p.z, 0.0); muro_i = (muro_i + 1) % 6
+func _muro_tick(dt: float) -> void:
+	if muro_mat == null: return
+	var hay := false
+	for i in 6:
+		if muro_g[i].w < 0: continue
+		hay = true; muro_g[i].w += dt
+		if muro_g[i].w > .9: muro_g[i].w = -1.0
+	if hay: muro_mat.set_shader_parameter("golpes", muro_g)
+func _muro_adentro(P: Vector3, hx: float, hz: float, R: float) -> Vector3:   # dirección hacia la cancha desde ese punto del muro
+	var dx := absf(P.x) - (hx - R); var dz := absf(P.z) - (hz - R)
+	if dx > 0 and dz > 0: return -Vector3(dx * signf(P.x), 0, dz * signf(P.z)).normalized()
+	return Vector3(-signf(P.x), 0, 0) if dx > dz else Vector3(0, 0, -signf(P.z))
+func _glow_fence() -> void:
+	var H := 2.6; var hx := Sim.L + 0.02; var hz := Sim.HW + 0.02; var R := Sim.CR + 0.02; var mu: Array = MURO.get(arena_name, MURO.campo)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/muro.gdshader"); m.set_shader_parameter("col", Color(mu[0])); m.set_shader_parameter("forma", mu[1]); m.set_shader_parameter("alto", H)
+	muro_g.resize(6); muro_g.fill(Vector4(0, 0, 0, -1)); m.set_shader_parameter("golpes", muro_g); m.render_priority = 1; muro_mat = m
+	var pts: Array[Vector3] = []   # contorno: rectángulo redondeado
 	var cs := [Vector2(hx - R, hz - R), Vector2(-(hx - R), hz - R), Vector2(-(hx - R), -(hz - R)), Vector2(hx - R, -(hz - R))]
 	for ci in 4:
-		var a0 := ci * PI / 2.0
 		for k in 13:
-			var ang := a0 + PI / 2.0 * k / 12.0
+			var ang := ci * PI / 2.0 + PI / 2.0 * k / 12.0
 			pts.append(Vector3(cs[ci].x + cos(ang) * R, 0, cs[ci].y + sin(ang) * R))
 	pts.append(pts[0])
-	# subdividir y cortar en las porterías
-	var tramos: Array = []; var cur: Array[Vector3] = []
-	var gap := Sim.GW + 0.05
+	var tramos: Array = []; var cur: Array[Vector3] = []; var gap := Sim.GW + 0.05
 	for i in pts.size() - 1:
 		var A: Vector3 = pts[i]; var B: Vector3 = pts[i + 1]; var n := maxi(1, int(A.distance_to(B) / 0.3))
 		for k in n:
@@ -436,33 +450,22 @@ func _glow_fence(col: Color, atras := 0.0) -> void:
 				if cur.size() > 1: tramos.append(cur)
 				cur = []
 			else: cur.append(P)
-	if cur.size() > 1: tramos.append(cur)
-	# la cámara ve la cancha desde atrás de la portería: las rejas de los costados quedarían de canto, así que se inclinan un poco hacia afuera
-	# y llevan un borde de arriba y una franja en el piso (horizontales) que sí se ven desde arriba
-	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color(col.r * 1.2, col.g * 1.15, col.b, 0.9)
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.cull_mode = BaseMaterial3D.CULL_DISABLED; bm.disable_fog = true; bm.render_priority = 2
-	var gm := StandardMaterial3D.new(); gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; gm.albedo_color = Color(col, 0.42)
-	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; gm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; gm.disable_fog = true; gm.render_priority = 1
+	cur.append(pts[0]); tramos.append(cur)
+	var mp := ShaderMaterial.new(); mp.shader = load("res://shaders/muro_piso.gdshader"); mp.set_shader_parameter("col", Color(mu[0]))
 	for tr in tramos:
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var sb := SurfaceTool.new(); sb.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var sg := SurfaceTool.new(); sg.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var dist := 0.0
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var dist := 0.0; var up := Vector3(0, H, 0)
+		var sp := SurfaceTool.new(); sp.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in tr.size() - 1:
 			var A: Vector3 = tr[i]; var B: Vector3 = tr[i + 1]; var d1 := dist + A.distance_to(B)
-			var out := Vector3(B.z - A.z, 0, -(B.x - A.x)).normalized()
-			if out.dot(A) < 0: out = -out
-			var up := Vector3(0, H, 0) + out * 0.55
 			var v := [A, B, B + up, A + up]; var u := [Vector2(dist, 0), Vector2(d1, 0), Vector2(d1, 1), Vector2(dist, 1)]
 			for idx in [0, 1, 2, 0, 2, 3]: st.set_uv(u[idx]); st.add_vertex(v[idx])
-			var cap := [A + up - out * 0.08, B + up - out * 0.08, B + up + out * 0.14 + Vector3(0, .05, 0), A + up + out * 0.14 + Vector3(0, .05, 0)]
-			for idx in [0, 1, 2, 0, 2, 3]: sb.add_vertex(cap[idx])
-			var gr := [A - out * 0.35 + Vector3(0, .03, 0), B - out * 0.35 + Vector3(0, .03, 0), B + Vector3(0, .03, 0), A + Vector3(0, .03, 0)]
-			for idx in [0, 1, 2, 0, 2, 3]: sg.add_vertex(gr[idx])
+			var y0 := Vector3(0, .045, 0); var ia := _muro_adentro(A, hx, hz, R); var ib := _muro_adentro(B, hx, hz, R)   # luz en el pasto
+			var vp := [A + y0, B + y0, B + ib * 1.5 + y0, A + ia * 1.5 + y0]
+			for idx in [0, 1, 2, 0, 2, 3]: sp.set_uv(u[idx]); sp.add_vertex(vp[idx])
 			dist = d1
-		for pair in [[st, m], [sb, bm]]:
-			var mi := MeshInstance3D.new(); mi.mesh = pair[0].commit(); mi.material_override = pair[1]
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+		var pi_ := MeshInstance3D.new(); pi_.mesh = sp.commit(); pi_.material_override = mp; pi_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(pi_)
+		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 # bordo de la cancha (22 nov, referencia del volcán desde atrás de la portería): bordo bajo y grueso de piedra clara pegado a la línea,
 # con las esquinas curvas (donde rebota el balón) y hueco en las porterías
@@ -1066,6 +1069,7 @@ func _smoke(o: Array) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = smoke_mm; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-300, -10, -300), Vector3(600, 300, 600)); add_child(mi)
 	set_process(true)
 func _process(dt: float) -> void:
+	_muro_tick(dt)
 	if smoke_mm == null: return
 	for i in smoke.size():
 		var s: Dictionary = smoke[i]; s.t += dt

@@ -29,7 +29,7 @@ var cam: Camera3D
 var camX := 0.0; var camZ := 0.0; var arc_sz := 0.0
 # v311: cámara 1.35 veces más lejos (se ve más cancha y el movimiento ya no se siente acelerado); X_LIM ajustado al nuevo ancho visible
 const CAM_LEJOS := 1.15
-const CAM_OFF := Vector3(-27.67, 36.34, 0.0) * CAM_LEJOS; const C_OFF := 3.3; const X_LIM := 20.0; const Z_LIM := 4.5
+const CAM_OFF := Vector3(-27.67, 36.34, 0.0) * CAM_LEJOS; const C_OFF := 3.3; const X_LIM := 25.0; const Z_LIM := 4.5
 var hud: Label; var big: Label; var big_t := 0.0
 var pops: Array = []
 var ui: CanvasLayer
@@ -72,7 +72,7 @@ func _ready() -> void:
 		var tv: Array[Vector4] = []
 		for a in nets.antorchas.slice(0, 4): tv.append(Vector4(a.x, a.y, a.z, 0.35))
 		arena.pasto_mat.set_shader_parameter("tor", tv); arena.pasto_mat.set_shader_parameter("tor_n", tv.size())
-	pv = PowerView.new(); pv.arena = arena; pv.mv = self; pv.mfx = mfx; pv.sim = sim; add_child(pv)
+	pv = PowerView.new(); pv.arena = arena; pv.mv = self; pv.mfx = mfx; pv.sim = sim; add_child(pv); pv.calienta()
 	sim.fx = self
 	# v326: nivel de cada poder del mazo (se mejoran igual que los titanes, guardado en Partida.nivel). El rival usa
 	# el nivel promedio de tus poderes para que sea parejo.
@@ -250,9 +250,11 @@ func _estrella_img() -> ImageTexture:
 func _giros_caricatura(p, t: Titan, dt: float) -> void:
 	# volando por una entrada fuerte: da vueltas
 	if p.flyY > .05 and not p.gk:
-		p._giro = float(p._giro) + dt * 13.0
+		p._giro = minf(1.2, float(p._giro) + dt * 5.0)   # v343: pesado: apenas gira en el aire
 		t.rotation.y += p._giro
 	elif float(p._giro) != 0.0: p._giro = 0.0
+	if p.regT > 0 and p.regK == "ruleta":   # v343: gira completo sobre el balón
+		var kr: float = 1.0 - float(p.regT) / float(p.regT0); t.rotation.y += TAU * smoothstep(0.0, 1.0, kr)
 	# resbalón (cáscara): gira patinando el primer medio segundo
 	if p.slip > 0 and p._slipT and T - float(p._slipT) < .55:
 		t.rotation.y += (T - float(p._slipT)) * 18.0
@@ -271,6 +273,23 @@ func _giros_caricatura(p, t: Titan, dt: float) -> void:
 			e.position = Vector3(p.x, alto + p.flyY, p.z); e.rotation.y += dt * 5.0
 			for i in 3:
 				var a := TAU * i / 3.0; (e.get_child(i) as Sprite3D).position = Vector3(cos(a) * .55, sin(marca_t * 6.0 + i) * .08, sin(a) * .55)
+# v343: dos flechas del color del equipo a los pies del que trae el balón (tuyo o rival), apuntando a donde va
+var flechas: MeshInstance3D
+func _flechas_upd() -> void:
+	if flechas == null:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for q in [[1.35, .78, 1.0], [1.95, .62, .75]]:
+			var z0: float = q[0]; var w: float = q[1]; var g := .3; st.set_color(Color(1, 1, 1, q[2]))
+			for sx in [-1.0, 1.0]:
+				var A := Vector3(0, 0, z0 + .5); var B := Vector3(sx * w, 0, z0); var C := Vector3(sx * w, 0, z0 - g); var D2 := Vector3(0, 0, z0 + .5 - g)
+				for v in [A, B, C, A, C, D2]: st.add_vertex(v)
+		flechas = MeshInstance3D.new(); flechas.mesh = st.commit(); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.disable_fog = true; flechas.material_override = m
+		flechas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(flechas)
+	var o = sim.ball.owner; flechas.visible = o != null and not o.gk and sim.state == "play"
+	if not flechas.visible: return
+	flechas.position = Vector3(o.x, .08, o.z); flechas.rotation.y = lerp_angle(flechas.rotation.y, float(o.face), .5)
+	flechas.scale = Vector3.ONE * (1.0 + sin(marca_t * 7.0) * .05); (flechas.material_override as StandardMaterial3D).albedo_color = Color(mfx._tc(o.team)).lightened(.15)
 func _arco_carga(u) -> void:
 	carga_im.clear_surfaces()
 	var fr := -1.0
@@ -386,7 +405,7 @@ func _make_ui() -> void:
 	joy_base = _tex("aro", 167); joy_knob = _tex("joy", 88)   # v321: 12% más chicos
 	joy_base.modulate.a = .85; joy_knob.modulate.a = .85
 	ui.add_child(joy_base); ui.add_child(joy_knob)
-	for b in [["a", 118], ["b", 88], ["c", 88]]:   # v321: 12% más chicos y un poco transparentes
+	for b in [["a", 118], ["b", 88], ["c", 88], ["r", 80]]:   # v321: 12% más chicos y un poco transparentes
 		var c := Control.new(); c.size = Vector2(b[1], b[1]); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.pivot_offset = c.size / 2
 		var img := _tex(BTN_ATK[b[0]], b[1]); img.name = "img"; img.pivot_offset = img.size / 2; c.add_child(img)
 		var fx := Control.new(); fx.name = "fx"; fx.size = c.size; fx.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(fx)
@@ -401,8 +420,8 @@ func _make_ui() -> void:
 		var cl := Label.new(); cl.add_theme_font_size_override("font_size", 18); cl.add_theme_color_override("font_outline_color", Color.BLACK); cl.add_theme_constant_override("outline_size", 6); cl.position = Vector2(4, 0); c.add_child(cl)
 		ui.add_child(c); card_ui.append(c)
 	get_viewport().size_changed.connect(_layout); _layout(); _cards_ui()
-const BTN_ATK := {"a": "tiro", "b": "pase", "c": "centro"}
-const BTN_DEF := {"a": "entrada", "b": "cambiar", "c": "presion"}
+const BTN_ATK := {"a": "tiro", "b": "pase", "c": "centro", "r": "regate"}
+const BTN_DEF := {"a": "entrada", "b": "cambiar", "c": "presion", "r": "regate"}
 var btn_atk := true; var tcd_max := 1.2
 func _tex(n: String, d: float) -> TextureRect:
 	var t := TextureRect.new(); t.texture = load("res://ui/botones/%s.png" % n); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -412,10 +431,12 @@ func _btns_upd() -> void:
 	if atk != btn_atk:   # giro rápido y cambio de icono
 		btn_atk = atk
 		for k in btns:
+			if k == "r": continue
 			var img: TextureRect = btns[k].get_node("img"); var nm: String = (BTN_ATK if atk else BTN_DEF)[k]
 			var tw := create_tween(); tw.tween_property(img, "scale:x", 0.0, .07)
 			tw.tween_callback(func(): img.texture = load("res://ui/botones/%s.png" % nm)); tw.tween_property(img, "scale:x", 1.0, .09)
 	for k in btns: (btns[k].get_node("fx") as Control).queue_redraw()
+	var ur = sim.ctrlOf(0); btns["r"].modulate.a = .85 if ur and sim.ball.owner == ur else .35   # v343: regate solo con el balón
 func _btn_draw(k: String, fx: Control) -> void:
 	var u = sim.ctrlOf(0)
 	if not u: return
@@ -431,6 +452,10 @@ func _btn_draw(k: String, fx: Control) -> void:
 		var pts := PackedVector2Array([c]); var R := r * .82
 		for i in 33: var ang := -PI / 2 + TAU * f * i / 32.0; pts.append(c + Vector2(cos(ang), sin(ang)) * R)
 		if f > .02: fx.draw_colored_polygon(pts, Color(0, 0, 0, .38))
+	elif k == "r" and u.regCD > 0:
+		var pr := PackedVector2Array([c]); var fq: float = clampf(u.regCD / Sim.REG_CD, 0, 1)
+		for i in 33: var ag := -PI / 2 + TAU * fq * i / 32.0; pr.append(c + Vector2(cos(ag), sin(ag)) * r * .82)
+		if fq > .02: fx.draw_colored_polygon(pr, Color(0, 0, 0, .38))
 	elif k == "a": tcd_max = 1.2
 func _circle(col: Color, d: float) -> Panel:
 	var p := Panel.new(); var sb := StyleBoxFlat.new(); sb.bg_color = col; sb.set_corner_radius_all(int(d / 2)); sb.border_color = Color(1, 1, 1, .5); sb.set_border_width_all(3)
@@ -438,7 +463,7 @@ func _circle(col: Color, d: float) -> Panel:
 func _layout() -> void:
 	var s := get_viewport().get_visible_rect().size
 	joy_center = Vector2(150, s.y - 150); joy_base.position = joy_center - joy_base.size / 2; joy_knob.position = joy_center - joy_knob.size / 2
-	btns["a"].position = Vector2(s.x - 168, s.y - 188); btns["b"].position = Vector2(s.x - 300, s.y - 118); btns["c"].position = Vector2(s.x - 194, s.y - 312)
+	btns["a"].position = Vector2(s.x - 168, s.y - 188); btns["b"].position = Vector2(s.x - 300, s.y - 118); btns["c"].position = Vector2(s.x - 194, s.y - 312); btns["r"].position = Vector2(s.x - 304, s.y - 232)
 	hud.position = Vector2(s.x / 2 - 150, 8); big.position = Vector2(s.x / 2 - 450, s.y / 2 - 160)
 	var cx := s.x / 2 - 2 * 86
 	for i in card_ui.size(): card_ui[i].position = Vector2(cx + i * 86, s.y - 104)
@@ -489,7 +514,7 @@ func _input(e: InputEvent) -> void:
 			if e.index == joy_touch: joy_touch = -1; _joy(joy_center)
 	elif e is InputEventScreenDrag and e.index == joy_touch: _joy(e.position)
 	elif e is InputEventKey and not e.echo:
-		var map := {KEY_J: "a", KEY_K: "b", KEY_L: "c", KEY_SPACE: "a"}
+		var map := {KEY_J: "a", KEY_K: "b", KEY_L: "c", KEY_SPACE: "a", KEY_I: "r"}
 		if map.has(e.keycode):
 			if e.pressed: sim.simBtnDown(0, map[e.keycode])
 			else: sim.simBtnUp(0, map[e.keycode])
@@ -524,11 +549,12 @@ func _process(dt: float) -> void:
 	if u:
 		ring.position = Vector3(u.x, .06, u.z)
 		var pul := 1.0 + sin(marca_t * 6.0) * .06; ring.scale = Vector3(pul, .05, pul)
-		flecha.visible = ring.visible; flecha.position = Vector3(u.x, .07, u.z); flecha.rotation.y = float(u.face)
+		flecha.visible = ring.visible and sim.ball.owner != u; flecha.position = Vector3(u.x, .07, u.z); flecha.rotation.y = float(u.face)
 		_arco_carga(u)
 		var tu: Titan = titans.get(u)
 		var alto: float = (Titan.CHAR_H.get(tu.id, 2.4) * Titan.CHAR_SCALE if tu else 2.6) + .75
 		marca.position = Vector3(u.x, alto + u.flyY + absf(sin(marca_t * 4.0)) * .18, u.z)
+	_flechas_upd()
 	hud.text = "%d  %d:%02d  %d" % [sim.score[0], int(sim.time) / 60, int(sim.time) % 60, sim.score[1]]
 	_marcador_upd(dt)
 	fps_lbl.text = "%d c/s" % Engine.get_frames_per_second()
@@ -600,7 +626,7 @@ func _sync(dt: float, first := false) -> void:
 		var t: Titan = titans[p]
 		# vuelo al ser derribado (en la web lo integra el dibujo)
 		if p.flyY > 0 or p.flyVy > 0:
-			p.flyVy -= 24 * dt; p.flyY = maxf(0, p.flyY + p.flyVy * dt)
+			p.flyVy -= 34 * dt; p.flyY = maxf(0, p.flyY + p.flyVy * dt)
 			if p.flyY <= 0: p.flyVy = 0
 		var g: GK2 = gk2s.get(p)
 		if g:   # v333: portero congelado: se queda en su pose y se vuelve de hielo
@@ -687,7 +713,7 @@ func _pose_fx(p, t: Titan, dt: float) -> void:
 		if p.elecT <= 0: _titan_flash(t, Vector3.ZERO)
 func _titan_flash(t: Titan, v: Vector3) -> void:
 	for m in t.mats: m.set_shader_parameter("flash", v)
-func zap_player(p) -> void: pass
+func zap_player(p) -> void: arena.muro_golpe(Vector3(p.x, 1.0, p.z))
 
 # ---- derrape, pasto y humo (Loco) ----
 func derrape(p, t: Titan, yaw: float) -> void:
@@ -746,7 +772,21 @@ func _hit_side(p) -> String:
 func _events(p, t: Titan) -> void:
 	var b = sim.ball; var M := func(n): return t.meta(n)
 	if (p.flyVy > 0 or p.flyY > .05) and not p._flyE: p._flyE = 1; ev(t, "fly_back", {"from": .25, "ts": 1.25, "lock": 1.1, "fade": .08}); t.rebote_armar(); return
-	if p._flyE and not (p.flyY > .02) and not (p.flyVy > 0): p._flyE = 0; audio.caida(t.global_position, _peso_en(t.global_position), 1.2); t.aterriza(1.0); mfx.dust(t.global_position.x, t.global_position.z); ev(t, "getup", {"from": .25, "ts": 2.3, "lock": .85, "fade": .12}); return
+	# v343: cae pesado: azota, se queda tendido un momento y luego se levanta
+	if p._flyE == 1 and not (p.flyY > .02) and not (p.flyVy > 0):
+		p._flyE = 2; p._tendT = T; p._tend = 0.0; var gp := t.global_position; p.vx *= .5; p.vz *= .5; t.ap.speed_scale = 2.2; t.lock_until = T + .8
+		audio.caida(gp, _peso_en(gp), 1.4); t.aterriza(1.5); mfx.dust(gp.x, gp.z); mfx.fb("polvo", gp + Vector3(0, .3, 0), 2.4, .5); pv.terrones(gp.x, gp.z, .5, 5, 4.0, 2.5)
+		sim.shakeAmt = maxf(sim.shakeAmt, .22 * _peso_en(gp)); return
+	if p._flyE == 2:
+		if t.tendido() and not p._tend: p._tend = T
+		if (p._tend and T - float(p._tend) > .28) or T - float(p._tendT) > .75: p._flyE = 0; ev(t, "getup", {"from": .25, "ts": 2.3, "lock": .85, "fade": .12})
+		return
+	if p.tropT > 0 and not p._trE: p._trE = 1; ev(t, "stumble", {"from": .1, "ts": 1.9, "lock": .38, "fade": .07}); return
+	if not (p.tropT > 0): p._trE = 0
+	if p.regT > 0 and p._rgE != p.regCD0:
+		p._rgE = p.regCD0
+		var na: String = "turn180" if p.regK == "jalar" else ("strafe_" + _side(p, p.regDir.z, p.regDir.x) if p.regK == "corte" else "")
+		if na != "" and t.has_anim(na): ev(t, na, {"from": .1, "ts": 1.9, "lock": .24, "fade": .06}); return
 	if p._arc and t.has_anim("penalty"):
 		var an := "penalty_L" if KFOOT.get(p.card.id, "") == "l" and t.has_anim("penalty_L") else "penalty"
 		if t.cur != an or not p._arcE: p._arcE = 1; ev(t, an, {"from": .74, "ts": .02, "lock": .3, "fade": .1})
@@ -771,7 +811,7 @@ func _events(p, t: Titan) -> void:
 		if t.cur != "dizzy": t.goA("dizzy", {"fade": .1}, T)
 		t.lock_until = T + .1; return
 	if p.stun > 0 and not p._stE and not p.gk and t.has_anim("hitp_frente"):
-		p._stE = 1; var n2 := _hit_side(p); ev(t, n2, {"from": 0.0, "ts": 1.0, "lock": maxf(1.2, M.call(n2).get("stand", 1.8)), "fade": .06}); t.rebote_armar(); return
+		p._stE = 1; var n2 := _hit_side(p); ev(t, n2, {"from": 0.0, "ts": 1.0, "lock": clampf(float(p.stun) + .3, .45, maxf(1.2, M.call(n2).get("stand", 1.8))), "fade": .06}); t.rebote_armar(); return
 	if not (p.stun > 0) and p._stE: p._stE = 0
 	# gol: festejo o lamento
 	if p.react and not p._reE:
@@ -906,6 +946,7 @@ func _loco(p, t: Titan, sp: float) -> void:
 	t.ap.speed_scale = ts
 
 var lead_x := 0.0
+var area_k := 0.0   # v335: cuánto se va la cámara hacia la portería que está en juego
 var cam_vx := 0.0
 const CAM_VMAX := 20.0; const CAM_ACC := 70.0
 func _camera(dt: float) -> void:
@@ -915,6 +956,12 @@ func _camera(dt: float) -> void:
 		lead_x += (clampf(b.owner.vx, -10, 10) * .45 - lead_x) * minf(1, dt * 2.0)
 	else: lead_x += (0.0 - lead_x) * minf(1, dt * 1.5)
 	bx += lead_x
+	# v335: con tiro o con el balón cerca de una portería, la cámara se corre hacia ella para que se vea completa; llega rápido y regresa lento
+	var lado := 1.0 if b.x >= 0 else -1.0; var tiro: bool = b.owner == null and absf(b.vx) > 14.0
+	if tiro: lado = signf(b.vx)
+	var quiere := .55 if tiro and b.x * lado > -6.0 else (.3 if Sim.L - absf(b.x) < 13.0 else 0.0)
+	area_k += (quiere - area_k) * minf(1, dt * (7.0 if quiere > area_k else 1.6))
+	bx = lerpf(bx, lado * Sim.L, area_k)
 	if OS.get_environment("CAM_PUNTO") != "": var cp := OS.get_environment("CAM_PUNTO").split(","); bx = float(cp[0]); bz = float(cp[1])   # pruebas: cámara fija
 	var cRate := 3.2 + minf(6, absf(bvx) * .25)
 	var want_vx: float = clampf((clampf(bx, -X_LIM, X_LIM) - camX) * cRate, -CAM_VMAX, CAM_VMAX)   # v307: nunca barre media cancha de golpe
@@ -1004,6 +1051,7 @@ func vx(n: String, a: Array):
 		"freeze": pv.freeze(a[0], a[1]); return null
 		"turbo": pv.turbo(a[0], a[1]); return null
 		"shield": pv.shield(a[0]); return null
+		"shield_hit": pv.shield_hit(a[0], a[1], a[2]); return null
 		"super_aura": pv.super_aura(a[0]); return null
 		"glove": return pv.glove(a[0], a[1], a[2])
 		"tornado": return pv.tornado(a[0], a[1])
@@ -1052,8 +1100,13 @@ func gk_arc_fx(k, zn) -> void:
 	mfx.arc_on(k, false)
 	pass   # v319b: sin letreros de "¡Atajado!/¡Casi!/¡No!"
 func zap(x, y, z) -> void:   # v321: choque del balón con la valla: chispas y golpe seco (antes sonaba eléctrico)
-	var P := Vector3(x, y, z); mfx.fb("chispas", P, 2.6, .4); pv.burst(x, maxf(float(y), .5), z, 0xffe08a, 12, 7)
+	var P := Vector3(x, y, z); arena.muro_golpe(P); mfx.fb("chispas", P, 2.6, .4); pv.burst(x, maxf(float(y), .5), z, 0xffe08a, 12, 7)
 	var b = sim.ball; audio.sfx("wall", P, clampf(Vector3(b.vx, b.vy, b.vz).length() / 18.0, .5, 1.4))
+func golpe(x, z, dx, dz, fz, fuego) -> void: pv.golpe(float(x), float(z), float(dx), float(dz), float(fz), bool(fuego))
+func raya(p) -> void: pv.raya(p)
+func regate_fx(p) -> void:
+	p.regCD0 = sim.T
+	for i in 3: pasto(p)
 func land(x, z, iv) -> void: mfx.fb("polvo", Vector3(x, .4, z), 1.8, .5)
 func hand_pos(k, which):
 	var t: Titan = titans.get(k)

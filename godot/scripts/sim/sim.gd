@@ -476,6 +476,8 @@ func contestBall(dt: float) -> void:
 	var c = ball.owner
 	if not c or c.gk: return
 	if c.protect > 0: c.protect -= dt; return
+	if c.regT > 0: return   # v343: a medio regate no se la quitan
+	if bodyBlock(c): return
 	var db = hypot(ball.x - c.x, ball.z - c.z); var e = clampf_((db - .55) / .8, 0, 1)
 	for o in players:
 		if o.team == c.team or o.gk or o.stun > 0 or o.act or o.recover > 0: continue
@@ -490,6 +492,40 @@ func contestBall(dt: float) -> void:
 			take(o); c.stun = maxf(c.stun, .25); c.vx *= .4; c.vz *= .4; c.charging = false
 			popText("¡Robo!" if randf() < .5 else "¡Se la quitó!", o.x, 2.5, o.z, "#bff"); sfx("steal"); return
 
+# v343: el cuerpo del rival tapa: si llevas el balón contra él, rebota en su cuerpo y queda suelto (antes lo atravesaba)
+var bloqueos := 0; var choques := 0
+func bodyBlock(c) -> bool:
+	if c.blkCD > 0 or c.star > 0: return false
+	for o in players:
+		if o.team == c.team or o.gk or o.stun > 0 or o.act or o.flyY > .05: continue
+		var dx: float = o.x - ball.x; var dz: float = o.z - ball.z; var d = hypot(dx, dz)
+		if d > .62 or d < .001: continue
+		var nx = dx / d; var nz = dz / d
+		if (o.x - c.x) * nx + (o.z - c.z) * nz < .3: continue
+		var vn: float = (ball.vx - o.vx) * nx + (ball.vz - o.vz) * nz
+		if vn < 2.5: continue
+		var tx = -nz; var tz = nx; var lado: float = sgn(ball.vx * tx + ball.vz * tz); if lado == 0: lado = 1.0 if randf() < .5 else -1.0
+		ball.owner = null; ball.lastTeam = c.team; ball.passTo = null; ball.cross = false; ball.isShot = false; ball.tried = [false, false]
+		var r = rand(2.0, 3.6); var lt = lado * rand(1.5, 4.0)
+		ball.vx = -nx * r + tx * lt + o.vx * .4; ball.vz = -nz * r + tz * lt + o.vz * .4; ball.vy = rand(1.0, 2.4)
+		c.pcd = maxf(c.pcd, .28); o.pcd = maxf(o.pcd, .18); c.blkCD = .6; c.charging = false; c.charge = 0
+		bloqueos += 1; sfx("touch"); fb("impacto", Vector3(ball.x, .5, ball.z), .9)
+		return true
+	return false
+
+# v343: regates con botón. Según el joystick respecto a hacia dónde corre: de lado = corte, hacia atrás = jala el balón, de frente = ruleta
+const REG_CD := 1.2
+const REG_T := {"corte": .30, "jalar": .36, "ruleta": .48}
+func regate(u, dir = null) -> bool:
+	if ball.owner != u or u.gk or u.regCD > 0 or u.stun > 0 or u.act or u.windK or u.charging or u.aim: return false
+	var fx_ = sin(u.face); var fz = cos(u.face); var k = "jalar"; var dx = -fx_; var dz = -fz
+	if dir:
+		dx = dir.x; dz = dir.z; var a = absf(angD(u.face, atan2(dx, dz)))
+		k = "ruleta" if a < .8 else ("corte" if a < 2.2 else "jalar")
+	u.regK = k; u.regT = REG_T[k]; u.regT0 = REG_T[k]; u.regDir = {"x": dx, "z": dz}; u.regCD = REG_CD; u.noCol = .45; u.touchT = REG_T[k]
+	var v0 = hypot(u.vx, u.vz); var vb = {"corte": 8.2, "jalar": 5.5, "ruleta": 7.6}[k]; var vp = {"corte": maxf(5.8, v0 * .85), "jalar": 3.2, "ruleta": maxf(5.4, v0 * .9)}[k]
+	ball.vx = dx * vb; ball.vz = dz * vb; u.vx = dx * vp; u.vz = dz * vp
+	psfx("regate"); _fx("regate_fx", [u]); return true
 func aimDefault(p, type: String) -> Dictionary:
 	var d = dirOf(p.team); var tx = 0.0; var tz = 0.0
 	if type == "shot":
@@ -891,7 +927,7 @@ func resolveSave(k, G_: Dictionary) -> void:
 		if k.smother > 0 and y < 1.1: body = body or dz < 1.25
 	if shield[k.team] > 0:
 		lat = 99; body = true
-		if not (k._shs > Time.get_ticks_msec()): k._shs = Time.get_ticks_msec() + 700; psfx("escudo_bloquea")
+		if not (k._shs > Time.get_ticks_msec()): k._shs = Time.get_ticks_msec() + 700; psfx("escudo_bloquea"); vx("shield_hit", [k.team, ball.z, maxf(.4, ball.y)])
 	var margin = lat - dz + (randf() + randf() - 1) * .07
 	var out = sgn(ball.z); if out == 0: out = -1.0 if randf() < .5 else 1.0
 	var sz = sgn(ball.z - k.z); var sz1 = sz if sz else 1.0
@@ -1106,7 +1142,7 @@ func startAct(p, type: String, dx: float, dz: float, pw = 0.0) -> void:
 	dx /= l; dz /= l; pw = clampf_(or0(pw), 0, 1)
 	p.act = type; p.actPw = pw; p.actDir = {"x": dx, "z": dz}; p.hitSet = []; faceTo(p, dx, dz); p.tcd = 1.2 + .3 * pw if type == "slide" else .8 + .4 * pw
 	if type == "slide":
-		p.actT = .45 + .2 * pw; var v = 15 + 3 * pw; p.vx = dx * v; p.vz = dz * v; sfx("slide")
+		p.actT = .45 + .2 * pw; var v = 15 + 3 * pw; p.vx = dx * v; p.vz = dz * v; sfx("slide"); _fx("raya", [p])
 	else:
 		p.actT = .24 + .12 * pw; var v2 = 13.5 + 3.5 * pw; p.vx = dx * v2; p.vz = dz * v2
 	if pw > .5: burst(p.x, 1, p.z, 0x7fd4ff if p.team == 0 else 0xff8a7f, 10, 5)
@@ -1136,6 +1172,7 @@ func updateAct(p, dt: float) -> void:
 		p.hitSet.append(o)
 		if o.star > 0: knock(p, -p.actDir.x, -p.actDir.z, 8, .6); popText("¡REBOTE!", p.x, 2.4, p.z, "#fff"); sfx("hit"); continue
 		var had: bool = ball.owner == o
+		if had and (o.regT > 0 or o.star > 0): continue   # v343: el regate lo deja pasar de largo
 		if had and randf() > clampf_(.62 * p.defMul - o.dodge, .3, .9):
 			popText("¡Lo esquivó!", o.x, 2.4, o.z, "#bff"); o.vx += p.actDir.z * 3; o.vz -= p.actDir.x * 3; continue
 		var apw: float = or0(p.actPw)
@@ -1147,12 +1184,12 @@ func updateAct(p, dt: float) -> void:
 			if had and not p.stun: take(p)
 		# v320: el impacto pesa según la fuerza de la entrada y el tamaño del que pega
 		var fz: float = clampf((1 + .6 * apw) * p.fisMul, .7, 1.8)
-		hitstop = .055 + .045 * fz; shakeAmt = maxf(shakeAmt, .35 + .25 * fz); burst((p.x + o.x) / 2, 1, (p.z + o.z) / 2, 0xfff6a0, int(10 + 6 * fz), 5 + 3 * fz); ringFx((p.x + o.x) / 2, (p.z + o.z) / 2, 1.6 + .8 * fz, 0xfff6a0, .25)
+		hitstop = .08 + .04 * fz if apw > .75 else .05 + .03 * fz; shakeAmt = maxf(shakeAmt, .3 + .22 * fz); _fx("golpe", [(p.x + o.x) / 2, (p.z + o.z) / 2, p.actDir.x, p.actDir.z, fz, apw > .75]); burst((p.x + o.x) / 2, 1, (p.z + o.z) / 2, 0xfff6a0, int(10 + 6 * fz), 5 + 3 * fz); ringFx((p.x + o.x) / 2, (p.z + o.z) / 2, 1.6 + .8 * fz, 0xfff6a0, .25)
 		fb("impacto", Vector3((p.x + o.x) / 2, 1.1, (p.z + o.z) / 2), 1.6 + .9 * fz)
 		popText(HITS[randi() % HITS.size()], (p.x + o.x) / 2, 2.4, (p.z + o.z) / 2, "#fff"); sfx("hit")
 	if p.act == "slide" and not ball.owner and not ball.gk and ball.y < .8 and hypot(ball.x - p.x, ball.z - p.z) < 1:
-		ball.vx = p.actDir.x * 9; ball.vz = p.actDir.z * 9; ball.vy = 1.5; ball.lastTeam = p.team
-	if p.actT <= 0: p.recover = (.35 if p.act == "slide" else .18) + .28 * or0(p.actPw); p.act = null
+		ball.vx = p.actDir.x * 9; ball.vz = p.actDir.z * 9; ball.vy = 1.5; ball.lastTeam = p.team; p._tocoB = true
+	if p.actT <= 0: p.recover = (.35 if p.act == "slide" else .18) + .28 * or0(p.actPw) + (.3 if p.hitSet.is_empty() and not p._tocoB else 0.0); p.act = null; p._tocoB = false
 func tryPick(p) -> void:
 	if ball.owner or ball.gk: return
 	var d = hypot(ball.x - p.x, ball.z - p.z)
@@ -1339,6 +1376,13 @@ func aiTarget(p, dt: float) -> Dictionary:
 		if chaser and chaser == ctrlOf(p.team): chaser = null
 		if chaser == p: tx = tgt.x; tz = tgt.z; spd = RUN; quieto = false
 		else: tx = clampf_(homeX + bx * .55, -L + 3, L - 3); tz = clampf_(homeZ * .85 + ball.z * .3, -HW + 2, HW - 2)
+	if c and c.team == p.team:   # v343: no se amontonan: 5 m entre compañeros y más lejos del que lleva el balón
+		for m in mates:
+			if m == p: continue
+			var ex: float = tx - m.x; var ez: float = tz - m.z; var el = hypot(ex, ez); var mn := 6.0 if m == c else 5.0
+			if el < mn: 
+				if el < .1: ex = 0.0; ez = 1.0 if p.idx % 2 == 0 else -1.0; el = 1.0
+				tx += ex / el * (mn - minf(el, mn)) * .7; tz += ez / el * (mn - minf(el, mn)) * .7
 	var dd2 = hypot(tx - p.x, tz - p.z)
 	# v290: ya en su lugar no se queda parado: va y viene en un circulito, trotando y acomodándose
 	if quieto and dd2 < 2.2:
@@ -1357,10 +1401,11 @@ func aiCarrier(p, dt: float) -> Dictionary:
 	if o and od < 4.5 and (o.x - p.x) * d > -.5: tz = p.z + (1 if o.z < p.z else -1) * 4; tx = p.x + d * 5
 	# v306: regate lateral: si un rival le sale de frente, amaga y da un paso rápido al costado
 	p._dribCD = or0(p._dribCD) - dt
-	if o and od < 2.8 and (o.x - p.x) * d > .3 and p._dribCD <= 0 and randf() < .5:
-		p._dribCD = rand(1.4, 2.4); p._sideT = .28; p._sideZ = (1.0 if o.z < p.z else -1.0) if absf(o.z - p.z) > .3 else (1.0 if randf() < .5 else -1.0)
-		if absf(p.z + p._sideZ * 2) > HW - 2: p._sideZ = -p._sideZ
-	if p._sideT > 0: return {"tx": p.x + d * 1.2, "tz": p.z + p._sideZ * 3.0, "spd": RUN * 1.05}
+	if o and od < 2.8 and (o.x - p.x) * d > .3 and p._dribCD <= 0 and randf() < .5:   # v343: usa los mismos regates que el jugador
+		p._dribCD = rand(1.6, 2.8); var lz = (1.0 if o.z < p.z else -1.0) if absf(o.z - p.z) > .3 else (1.0 if randf() < .5 else -1.0)
+		if absf(p.z + lz * 2) > HW - 2: lz = -lz
+		var q = randf(); var rx = d * (.25 if q < .6 else (.8 if q < .85 else -.9)); var rz = lz * (1.0 if q < .6 else .45); var rl = hypot(rx, rz)
+		regate(p, {"x": rx / rl, "z": rz / rl})
 	# v306: pase de primera: acaba de recibir con un rival encima y la suelta sin controlar
 	if p.hold < .12 and o and od < 3.2 and randf() < .4:
 		var m1 = bestPassTarget(p, null)
@@ -1475,7 +1520,7 @@ func updatePlayer(p, dt: float) -> void:
 	if p.star > 0:
 		p.star -= dt
 		if p.star <= 0: psfx("turbo_fin")
-	for f in ["kickT", "touchVis", "slip", "volleyQ", "pide", "_sideT"]:
+	for f in ["kickT", "touchVis", "slip", "volleyQ", "pide", "_sideT", "regT", "regCD", "blkCD", "chqCD", "tropT"]:
 		if p.get(f) > 0: p.set(f, p.get(f) - dt)
 	if p.gk: updateKeeper(p, dt); return
 	if p.charging and ball.owner != p: p.charging = false; p.charge = 0
@@ -1533,6 +1578,14 @@ func updatePlayer(p, dt: float) -> void:
 		var sp2: float = r.spd * p.spdMul * (p.dribMul if ball.owner == p else 1.0) * (1.35 if p.star > 0 else 1.0) * slow
 		if l2 > .3:
 			var k2 = minf(1, l2 / 1.5); dvx = dx2 / l2 * sp2 * k2; dvz = dz2 / l2 * sp2 * k2
+		var vl0 = hypot(dvx, dvz)
+		if vl0 > 1.0 and ball.owner != p:   # v343: rodea al compañero que tiene enfrente en vez de empujarlo
+			for m in players:
+				if m == p or m.team != p.team or m.gk: continue
+				var mx0: float = m.x - p.x; var mz0: float = m.z - p.z; var ml = hypot(mx0, mz0)
+				if ml > 2.4 or ml < .01 or (mx0 * dvx + mz0 * dvz) / (ml * vl0) < .5: continue
+				var ld: float = -sgn(dvx * mz0 - dvz * mx0); if ld == 0: ld = 1.0
+				var fu = (2.4 - ml) / 2.4 * vl0 * .8; var ax0 = -dvz / vl0 * ld * fu; var az0 = dvx / vl0 * ld * fu; dvx += ax0; dvz += az0
 	# pidió remate pero todavía no lo alcanza a leer: corre a donde va a bajar el balón
 	if not p.remK and isCtrl(p) and (p.volleyQ > 0 or remQ[p.team] > 0) and not ball.owner and not ball.gk and ball.lastTeam == p.team:
 		var lp = landing_(ball, 1.2) if ball.y > 1.1 or ball.vy > 0 else {"x": ball.x + ball.vx * .35, "z": ball.z + ball.vz * .35}
@@ -1555,6 +1608,7 @@ func updatePlayer(p, dt: float) -> void:
 			if r2 and r2.spd > 0:
 				var ix: float = r2.tx - ball.x; var iz: float = r2.tz - ball.z; var il = hypot(ix, iz)
 				if il > .6: I = {"x": ix / il, "z": iz / il}; want = r2.spd
+		if p.regT > 0 and p.regDir: I = p.regDir; want = RUN * {"corte": 1.12, "jalar": .75, "ruleta": 1.0}[p.regK]   # v343
 		p.intent = I; p.intentSp = want
 		var fd = I if I else (p.aim.dir if p.aim else {"x": sin(p.face), "z": cos(p.face)})
 		var px: float = ball.x + ball.vx * .1 - fd.x * .5; var pz: float = ball.z + ball.vz * .1 - fd.z * .5
@@ -1589,12 +1643,40 @@ func updatePlayer(p, dt: float) -> void:
 		var lk = p.gestAt if (p.gest and p.gestAt) else ball
 		_turn_to(p, atan2(lk.x - p.x, lk.z - p.z), 6 * dt)
 	movePlayer(p, dt); tryPick(p)
+# v343: choque entre rivales que corren: pesa el tamaño y la velocidad. Leve = tropieza, fuerte = al piso. El que lleva el balón lo puede soltar
+const PEQ := ["vikingo", "goblin", "duende", "hongo", "monje", "momia"]
+func masaDe(p) -> float:
+	if not p.card: return 1.0
+	return .75 if PEQ.has(p.card.id) else (1.6 if HEAVY.has(p.card.id) else 1.0)
+func radioDe(p) -> float:   # medio cuerpo: los grandes ocupan más
+	if p._rad > 0: return p._rad
+	var m = masaDe(p); p._rad = .69 if m > 1.2 else (.53 if m < .9 else .59); return p._rad
+func bump(a, b, nx: float, nz: float) -> void:
+	for p in [a, b]:
+		if p.gk or p.act or p.stun > 0 or p.flyY > .05 or p.chqCD > 0 or p.star > 0 or p.regT > 0 or p.frozen > 0 or p.rooted > 0 or p.remK: return
+	var vn: float = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz
+	if vn < 3.0: return
+	var ma = masaDe(a); var mb = masaDe(b); choques += 1; var piso := false
+	var cx: float = (a.x + b.x) / 2; var cz: float = (a.z + b.z) / 2
+	for par in [[a, mb, -1.0], [b, ma, 1.0]]:
+		var p = par[0]; var imp: float = vn * 1.15 * par[1] / (ma + mb); var ux: float = nx * par[2]; var uz: float = nz * par[2]
+		p.chqCD = .8; var llevaba: bool = ball.owner == p
+		if imp > 4.6:
+			piso = true; knock(p, ux, uz, imp * .8, .7); launch(p, 3.4)
+		else:
+			p.vx += ux * imp; p.vz += uz * imp
+			if imp > 2.6:
+				p.tropT = .35
+				if llevaba and randf() < .5: loseBall(p, ux, uz); ball.vx *= .5; ball.vz *= .5; ball.vy = 1.8
+	sfx("hit"); fb("impacto", Vector3(cx, 1.1, cz), 2.0 if piso else 1.2)
+	if piso: hitstop = maxf(hitstop, .05); shakeAmt = maxf(shakeAmt, .3); _fx("golpe", [cx, cz, nx, nz, .8, false])
 func separate() -> void:
 	for i in players.size():
 		var a = players[i]
 		for j in range(i + 1, players.size()):
 			var b = players[j]
-			var dx: float = b.x - a.x; var dz: float = b.z - a.z; var d = hypot(dx, dz); var m = 1.05 * CHAR_SCALE
+			var dx: float = b.x - a.x; var dz: float = b.z - a.z; var d = hypot(dx, dz); var m = radioDe(a) + radioDe(b)
+			if a.team != b.team and d < m + .12 and d > .001: bump(a, b, dx / d, dz / d)
 			if d < m and d > .001:
 				var o = (m - d) / 2; var nx = dx / d; var nz = dz / d; a.x -= nx * o; a.z -= nz * o; b.x += nx * o; b.z += nz * o
 
@@ -1768,6 +1850,7 @@ func simReleaseAim(t, zf = null) -> void:
 func simBtnDown(t, k: String) -> void:
 	var J = joyFor(t)
 	if ball.gk and ball.gk.team == t and not ball.gk.distrib and state == "play":
+		if k == "r": return
 		var mj = hypot(J.x, J.y); var dir = {"x": -J.y / mj, "z": J.x / mj} if mj > .25 else null
 		keeperDistribute(ball.gk, "largo" if k == "a" else ("mano" if k == "b" else "corto"), dir); return
 	var u = ctrlOf(t)
@@ -1780,6 +1863,10 @@ func simBtnDown(t, k: String) -> void:
 			if has: simStartAim(t, "shot", "a")
 			elif not u.remK and not armRemate(u): u.volleyQ = 1.1; tryVolley(u)
 		elif u.tcd <= 0: u.tChg = 1e-4
+	if k == "r":
+		if has:
+			var mr = hypot(J.x, J.y); regate(u, {"x": -J.y / mr, "z": J.x / mr} if mr > .25 else null)
+		return
 	if k == "b":
 		if atk:
 			if has: simStartAim(t, "pass", "b")

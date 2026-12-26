@@ -568,6 +568,7 @@ func mirar(dt: float, punto: Vector3, on: bool) -> void:
 var _reb_arm := -1.0
 var _reb_t := -1.0
 var _model_y0 = null
+func tendido() -> bool: return skel.get_bone_pose_position(hips).y < hips_rest.y * .5   # v343: ya está acostado
 func rebote_armar() -> void: _reb_arm = 2.2; _reb_t = -1.0
 func _rebote(dt: float) -> void:
 	if _model_y0 == null: _model_y0 = model.position.y

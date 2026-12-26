@@ -670,32 +670,35 @@ func super_aura(team: int) -> void:
 		return true
 	)
 
-# ---------------- escudo ----------------
+# ---------------- escudo (v334): pared curva de hexágonos delante de la portería ----------------
+var _esc_g := {}   # equipo -> {mat, g, i}
 func shield(team: int) -> void:
 	var d := float(sim.dirOf(team)); var gx := -d * Sim.L; var g := Node3D.new(); g.position = Vector3(gx, 0, 0); add_child(g)
-	var tx: Texture2D = load("res://vfx/pw/escudo.png"); var mt := basic(0x7fe8ff, .5, true, true, tx); mt.uv1_scale = Vector3(6, 3, 1); mt.texture_repeat = true
-	# media esfera de la web: phi 0..PI, theta 0..PI/2
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var W := 32; var H := 16
-	var V := []
-	for i in H + 1:
-		var row := []
-		for j in W + 1:
-			var u := float(j) / W; var v := float(i) / H; var ph := u * PI; var th := v * PI / 2
-			row.append([Vector3(-cos(ph) * sin(th), cos(th), sin(ph) * sin(th)), Vector2(u, v)])
-		V.append(row)
-	for i in H:
-		for j in W:
-			for q in [[i, j], [i + 1, j], [i, j + 1], [i, j + 1], [i + 1, j], [i + 1, j + 1]]:
-				var w = V[q[0]][q[1]]; st.set_uv(w[1]); st.set_normal(w[0]); st.add_vertex(w[0])
-	var dome := M(st.commit(), mt, g); dome.basis = Basis(Vector3.UP, PI / 2 if d > 0 else -PI / 2) * Basis.from_scale(Vector3(2.6, Sim.GH + .9, Sim.GW + 1.1))
-	var gk = sim.keeperOf(team)
-	if gk: mfx.fb("onda", Vector3(gk.x, 1.3, gk.z), 5, .7, {"tint": Color("#9fe8ff")})
+	var W := Sim.GW + 1.0; var H := Sim.GH + 1.2; var mt := ShaderMaterial.new(); mt.shader = load("res://shaders/escudo.gdshader"); mt.render_priority = 2
+	var gs := PackedVector4Array(); gs.resize(4); gs.fill(Vector4(0, 0, 0, -1)); mt.set_shader_parameter("golpes", gs); mt.set_shader_parameter("alto", H); mt.set_shader_parameter("ancho", W * 2)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var N := 28
+	for j in N:
+		var q := []
+		for e in [[j, 0], [j + 1, 0], [j + 1, 1], [j, 1]]:
+			var u: float = float(e[0]) / N * 2 - 1; q.append([Vector3(d * (.1 + 1.9 * (1 - u * u)), H * e[1], u * W), Vector2((u + 1) * W, e[1])])
+		for idx in [0, 1, 2, 0, 2, 3]: st.set_uv(q[idx][1]); st.add_vertex(q[idx][0])
+	M(st.commit(), mt, g).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var E := {"mat": mt, "g": gs, "i": 0}; _esc_g[team] = E
+	mfx.fb("onda", Vector3(gx + d * 1.2, .1, 0), 9, .6, {"ground": true, "tint": Color("#7fe8ff")})
 	fxfn(func(e, dt):
-		mt.uv1_offset.x += dt * .15; mt.uv1_offset.y += dt * .08; var left: float = sim.shield[team]
-		mt.albedo_color.a = (.32 + .18 * sin(e.t * 5)) * minf(1, e.t / .25) * minf(1, maxf(0, left) / .6)
-		if randf() < .2: part(gx + d * rnd(0, 2.2), rnd(.3, Sim.GH), rnd(-Sim.GW, Sim.GW), 0, rnd(.2, .8), 0, 0xbff6ff, .5, 0, rnd(.3, .6))
+		var left: float = sim.shield[team]
+		mt.set_shader_parameter("vida", minf(1, e.t / .3) * minf(1, maxf(0, left) / .4))
+		for k in 4:
+			if E.g[k].w >= 0: E.g[k].w = E.g[k].w + dt if E.g[k].w < .9 else -1.0
+		mt.set_shader_parameter("golpes", E.g)
 		return left > 0
 	, g)
+func shield_hit(team: int, z: float, y: float) -> void:   # el balón pegó en el escudo: anillo de luz
+	if not _esc_g.has(team): return
+	var E: Dictionary = _esc_g[team]; var d := float(sim.dirOf(team)); var u := clampf(z / (Sim.GW + 1.0), -1, 1)
+	var P := Vector3(-d * Sim.L + d * (.1 + 1.9 * (1 - u * u)), y, z)
+	E.g[E.i] = Vector4(P.x, P.y, P.z, 0.0); E.i = (E.i + 1) % 4
+	mfx.fb("impacto", P, 3.0, .25, {"tint": Color("#bff6ff")})
 
 # ---------------- puñetazo ----------------
 func glove(x: float, y: float, z: float) -> Node3D:
@@ -932,30 +935,118 @@ void fragment() {
 	return _cola_sh
 
 # ---------------- explosiones (bomba = 1, meteorito = 2) ----------------
-func blast(x: float, z: float, r: float, big: int) -> void:
-	mfx.fb("explosion", Vector3(x, r * .55, z), r * 2.1 * (1.25 if big > 1 else 1.0), .8)
-	mfx.fb("onda", Vector3(x, .12, z), r * 2.8, .5, {"ground": true, "tint": Color("#ffd0a0")})
-	mfx.fb("humo", Vector3(x, r * .5, z), r * 1.7, 1.3, {"delay": .25}); mfx.fb("polvo", Vector3(x, .8, z), r * 1.6, .8)
-	for i in 10 * big:
-		var a := rnd(0, TAU); var s := rnd(4, 12); part(x, .5, z, cos(a) * s, rnd(3, 10), sin(a) * s, [0x5a4a3a, 0x3a2a1a, 0x8a7a5a][i % 3], rnd(.6, 1.2), 18, rnd(.5, 1))
-	# v322: destello blanco, bola de fuego en capas, humo negro que sube, terrones y mancha quemada en estrella
-	puff(x, 1.0, z, 0xffffff, r * .7, .12, 1.0)
-	mfx.fb("explosion", Vector3(x, r * .35, z), r * 1.4, .55, {"delay": .05})
-	mfx.fb("humo", Vector3(x, r * .9, z), r * 1.3, 1.8, {"delay": .4, "tint": Color(.18, .16, .15, .85)})
-	terrones(x, z, r, 14 * big, 7.0 + 2.0 * big, 5.0 + 2.0 * big)
-	# v322b: sin mancha en estrella en bomba y meteorito (pedido); queda el cráter de siempre
-	if big > 1:
-		crater(x, z, r * .5, 13, .12, r * .09, 18, 4, 26)
-		mfx.fb("explosion", Vector3(x + rnd(-2, 2), r * .4, z + rnd(-2, 2)), r * 1.3, .8, {"delay": .12}); mfx.fb("impacto", Vector3(x, 2, z), r * 1.2, .3)
-		puff(x, 1.4, z, 0xffd060, r * .9, .55, .9)
-		_roca_meteoro(x, z, r)
-		for i in 30:
-			var a := rnd(0, TAU); var s := rnd(2, 6); part(x + cos(a) * r * .4, .2, z + sin(a) * r * .4, cos(a) * s, rnd(1, 4), sin(a) * s, 0xff6a1a if i % 2 else 0xffcc33, rnd(.8, 1.6), 6, rnd(.5, 1))
-		sky(.3)
-	else:
-		crater(x, z, r * .42, 10, .08, r * .42 * .16, 12, 3.2, 18)
-		for i in 34:
-			var a := rnd(0, TAU); var s := rnd(3, 11); part(x, .6, z, cos(a) * s, rnd(2, 9), sin(a) * s, [0xffdd55, 0xff8a2a, 0xff4a2a, 0x555555][i % 4], rnd(.4, .8), 14, rnd(1, 2.2))
+func blast(x: float, z: float, r: float, big: int) -> void:   # v345: fuego simulado, destello, rocas, chispas, cráter de roca y pasto quemado
+	var P := Vector3(x, 0, z); var G := 1.25 if big > 1 else 1.0
+	destello(P + Vector3(0, 1.0, 0), r * 3.4 * G, .20, Color(1.0, .86, .55), 1.9, 1.7)
+	luz_piso(P, r * 5.0 * G, .75, Color(1.0, .42, .10), .85)
+	fuego(P + Vector3(0, r * .30, 0), r * 3.3 * G, 1.25 if big > 1 else 1.05)
+	if big > 1: fuego(P + Vector3(rnd(-2, 2), r * .5, rnd(-2, 2)), r * 2.6, 1.3, .10)
+	mfx.fb("onda", Vector3(x, .12, z), r * 2.9, .32, {"ground": true, "tint": Color(1.0, .78, .5)})
+	rocas(P, 13 * big, r * .5, 9.0 + 2.0 * big)
+	chispazos(P + Vector3(0, .8, 0), 26 * big, 9.0, 24.0, Color(1.0, .45, .10), .75)
+	terrones(x, z, r, 7 * big, 7.0 + 2.0 * big, 5.0 + 2.0 * big)
+	quemado(P, r * (1.45 if big > 1 else 1.6), 16.0 if big > 1 else 13.0, 2.6)
+	crater_roca(P, r * (.44 if big > 1 else .36), 15.0 if big > 1 else 12.0, 5.0 if big > 1 else 4.2)
+	if big > 1: _roca_meteoro(x, z, r); sky(.3)
+
+# ---------------- piezas de explosión (v345), se usan también en los demás poderes ----------------
+static var _sh_c := {}
+func _shm(n: String) -> ShaderMaterial:
+	if not _sh_c.has(n): _sh_c[n] = load("res://shaders/%s.gdshader" % n)
+	var m := ShaderMaterial.new(); m.shader = _sh_c[n]; return m
+static var _fuego_t: Array = []
+static var _rocas_m := {}
+func calienta() -> void:   # se carga todo al empezar el partido para que la primera explosión no trabe
+	if _fuego_t.is_empty(): _fuego_t = [load("res://vfx/fuego_a.png"), load("res://vfx/fuego_b.png")]
+	if _rocas_m.is_empty():
+		var g: Node = load("res://vfx/rocas.glb").instantiate()
+		for n in g.find_children("*", "MeshInstance3D", true, false): _rocas_m[String(n.name)] = n.mesh
+		g.free()
+func _quad(sz := 1.0, piso := false) -> QuadMesh:
+	var q := QuadMesh.new(); q.size = Vector2(sz, sz)
+	if piso: q.orientation = PlaneMesh.FACE_Y
+	return q
+func fuego(p: Vector3, tam: float, dur: float, espera := 0.0, brillo := 1.0) -> void:
+	calienta(); var m := _shm("fuego"); m.set_shader_parameter("map", _fuego_t[randi() % 2]); m.set_shader_parameter("espejo", 1.0 if randf() < .5 else -1.0)
+	m.set_shader_parameter("adelanto", tam * .42); m.set_shader_parameter("fuerza", brillo); m.render_priority = 6
+	var n := M(_quad(), m, null, p); n.scale = Vector3.ONE * tam; n.extra_cull_margin = tam; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = espera <= 0
+	fxfn(func(e, dt):
+		var t: float = e.t - espera; if t < 0: return true
+		var k := t / dur; n.visible = true; m.set_shader_parameter("cuadro", 35.0 * pow(clampf(k, 0, 1), .92)); m.set_shader_parameter("opac", 1.0 - smoothstep(.55, 1.0, k))
+		n.position.y += dt * tam * .05 * k; return k < 1.0
+	, n)
+func destello(p: Vector3, tam: float, dur: float, col: Color, k0 := 1.5, dureza := 2.0) -> void:
+	var m := _shm("brillo"); m.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); m.set_shader_parameter("dureza", dureza); m.set_shader_parameter("adelanto", tam * .5); m.render_priority = 7
+	var n := M(_quad(), m, null, p); n.scale = Vector3.ONE * tam; n.extra_cull_margin = tam
+	fxfn(func(e, _dt): var k: float = e.t / dur; m.set_shader_parameter("k", k0 * pow(maxf(0, 1.0 - k), 1.4)); n.scale = Vector3.ONE * tam * (.75 + .35 * minf(1, k * 3)); return k < 1.0, n)
+func luz_piso(p: Vector3, tam: float, dur: float, col: Color, k0 := .8) -> void:
+	var m := _shm("brillo"); m.set_shader_parameter("col", Vector3(col.r, col.g, col.b)); m.set_shader_parameter("parado", 0.0); m.set_shader_parameter("dureza", 1.7); m.render_priority = 1
+	var n := M(_quad(1, true), m, null, Vector3(p.x, .05, p.z)); n.scale = Vector3(tam, 1, tam)
+	fxfn(func(e, _dt): var k: float = e.t / dur; m.set_shader_parameter("k", k0 * pow(maxf(0, 1.0 - k), 1.6) * rnd(.88, 1.0)); return k < 1.0, n)
+func quemado(p: Vector3, R: float, vida: float, brasas := 2.0, col := Color(1.0, .32, .05)) -> MeshInstance3D:
+	var m := _shm("quemado"); m.set_shader_parameter("map", load("res://vfx/quemado.png")); m.set_shader_parameter("cual", float(randi() % 2)); m.set_shader_parameter("brasa", col)
+	m.set_shader_parameter("tapa", Vector2(Sim.L + .02, Sim.HW + .02)); m.render_priority = -1
+	var n := M(_quad(1, true), m, null, Vector3(p.x, .022 + randf() * .006, p.z)); n.rotation.y = randf() * TAU; n.scale = Vector3(R * 2, 1, R * 2)
+	fxfn(func(e, _dt): var t: float = e.t; m.set_shader_parameter("calor", clampf(1.0 - t / brasas, 0, 1)); m.set_shader_parameter("vida", minf(minf(1.0, .45 + t * 5.0), clampf((vida - t) / (vida * .45), 0, 1))); return t < vida, n)
+	return n
+func chispazos(p: Vector3, n: int, v0: float, v1: float, col: Color, vida := .7, dir := Vector3.ZERO) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("chispa"); m.render_priority = 7; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-30, -5, -30), Vector3(60, 40, 60)); mi.position = p
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
+	for i in n:
+		var a := rnd(0, TAU); var el := rnd(.05, 1.15); var d := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el))
+		if dir != Vector3.ZERO: d = (d + dir * 1.3).normalized()
+		L.append([d * .3, d * rnd(v0, v1), vida * rnd(.45, 1.0), rnd(.10, .20)])
+	fxfn(func(e, dt):
+		var cam := get_viewport().get_camera_3d(); var vista: Vector3 = (cam.global_position - p).normalized() if cam else Vector3.UP; var vivo := false
+		for i in n:
+			var q: Array = L[i]; var k: float = e.t / q[2]
+			if k >= 1.0: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); continue
+			vivo = true; var v: Vector3 = q[1]; v.y -= 26.0 * dt; v *= 1.0 - 2.2 * dt; var pos: Vector3 = q[0] + v * dt
+			if pos.y + p.y < .06: pos.y = .06 - p.y; v.y = absf(v.y) * .35; v.x *= .6; v.z *= .6
+			q[0] = pos; q[1] = v; var ej := v.normalized() if v.length() > .1 else Vector3.UP; var la := ej.cross(vista).normalized(); var w: float = q[3] * (1.0 - k * .6)
+			mm.set_instance_transform(i, Transform3D(Basis(la * w, ej * clampf(v.length() * .075, .2, 1.7), la.cross(ej) * w), pos))
+			mm.set_instance_color(i, Color(col.r, col.g * (1.0 - k * .6), col.b * (1.0 - k), 1.7 * (1.0 - k * k)))
+		return vivo
+	, mi)
+func rocas(p: Vector3, n: int, R: float, vmax: float, vida := 3.2) -> void:   # piedras oscuras que salen al rojo, rebotan, ruedan y se quedan
+	calienta(); var mat := lam(Color.WHITE); mat.set_shader_parameter("use_vc", 1.0); var grupos := []; var L := []
+	for g in 3:
+		var c := n / 3 + (1 if g < n % 3 else 0); if c == 0: continue
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _rocas_m["roca%d" % g]; mm.instance_count = c
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = AABB(Vector3(-40, -5, -40), Vector3(80, 50, 80)); mi.position = p; add_child(mi); grupos.append(mi)
+		for i in c:
+			var a := rnd(0, TAU); var s := rnd(3.0, vmax); var sz := rnd(.09, .30) * clampf(R / 1.6, .8, 1.5)
+			L.append({"mm": mm, "i": i, "p": Vector3(cos(a) * R * rnd(.2, .7), .4, sin(a) * R * rnd(.2, .7)), "v": Vector3(cos(a) * s, rnd(5, 15), sin(a) * s), "b": Basis.from_euler(Vector3(rnd(0, 6), rnd(0, 6), 0)), "g": Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalized(), "w": rnd(6, 16), "s": sz, "q": false})
+	fxfn(func(e, dt):
+		mat.set_shader_parameter("emi", Vector3(1.0, .20, .03) * maxf(0, 1.0 - e.t / .9) * .8); var fin := clampf((vida - e.t) / .6, 0, 1)
+		for q in L:
+			if q.q and fin >= 1.0: continue
+			if not q.q:
+				q.v.y -= 27.0 * dt; q.p += q.v * dt; q.b = q.b.rotated(q.g, q.w * dt)
+				if q.p.y < q.s * .55:
+					q.p.y = q.s * .55
+					if q.v.y < -3.0: q.v = Vector3(q.v.x * .5, -q.v.y * .32, q.v.z * .5); q.w *= .55
+					elif Vector2(q.v.x, q.v.z).length() > .6: q.v = Vector3(q.v.x * (1 - 5 * dt), 0, q.v.z * (1 - 5 * dt)); q.w *= 1 - 4 * dt
+					else: q.q = true
+			q.mm.set_instance_transform(q.i, Transform3D(q.b.scaled(Vector3.ONE * q.s * fin), q.p))
+		return e.t < vida
+	, grupos[0])
+	for k in range(1, grupos.size()): fxfn(func(e, _dt): return e.t < vida, grupos[k])
+func crater_roca(p: Vector3, R: float, vida: float, enfria: float) -> void:
+	calienta(); var grp := Node3D.new(); grp.position = Vector3(p.x, .03, p.z); grp.rotation.y = randf() * TAU; add_child(grp)
+	var m := lam(Color.WHITE, 0, .999)
+	if not _sh_c.has("_crater"): var sh := Shader.new(); sh.code = m.shader.code.replace("depth_draw_never", "depth_prepass_alpha").replace("ALPHA = a.a;", "ALPHA = a.a * vc.a;"); _sh_c["_crater"] = sh
+	m.shader = _sh_c["_crater"]; m.set_shader_parameter("use_vc", 1.0); var c := M(_rocas_m["crater"], m, grp); c.scale = Vector3(R, R * .95, R)
+	var b := _shm("brasa"); b.set_shader_parameter("map", load("res://vfx/quemado.png")); b.render_priority = 0; var d := M(_quad(1, true), b, grp, Vector3(0, .01, 0)); d.scale = Vector3(R * 1.5, 1, R * 1.5)
+	luz_piso(p, R * 4.6, enfria * .8, Color(1.0, .22, .04), .5)
+	fxfn(func(e, _dt):
+		var t: float = e.t; var k := pow(clampf(1.0 - t / enfria, 0, 1), .8); b.set_shader_parameter("calor", k); m.set_shader_parameter("emi", Vector3(.10, .018, .003) * k * k)
+		c.scale.y = R * .95 * minf(1.0, .2 + t * 6.0)
+		if randf() < k * .5: part(p.x + rnd(-.5, .5) * R, .2, p.z + rnd(-.5, .5) * R, rnd(-.3, .3), rnd(1.0, 2.6), rnd(-.3, .3), [0xffb020, 0xff6a1a][randi() % 2], rnd(.4, .9), -.6, rnd(.2, .4))
+		var f := clampf((vida - t) / 2.5, 0, 1); m.set_shader_parameter("col", Color(1, 1, 1, f)); b.set_shader_parameter("sale", f); return t < vida
+	, grp)
+
 # v322: el meteorito queda enterrado en el centro del cráter, con grietas rojas que se enfrían y humo varios segundos
 func _roca_meteoro(x: float, z: float, r: float) -> void:
 	# v324: roca facetada oscura (piedra volcánica) con solo las grietas encendidas, que se enfrían y echan humo
@@ -1393,3 +1484,42 @@ func spike_break(x: float, z: float) -> void:
 	mv.psfx("bolapicosx")
 	for i in 18:
 		var a := rnd(0, TAU); var s := rnd(3, 9); part(x, 1.2, z, cos(a) * s, rnd(2, 7), sin(a) * s, 0xd8dde8 if i % 3 else 0x4a4f5e, rnd(.6, 1), 16, rnd(.8, 1.6))
+
+# ---------------- golpes y barridas (v343) ----------------
+func golpe(x: float, z: float, dx: float, dz: float, fz: float, fuego: bool) -> void:
+	mfx.fb("onda", Vector3(x, .1, z), 2.6 + 1.6 * fz, .3, {"ground": true, "tint": Color(1, .97, .85)})
+	terrones(x, z, .5, int(5 + 5 * fz), 5.0 + 2.0 * fz, 3.0)
+	for i in int(8 + 8 * fz):   # líneas de fuerza hacia donde salió el golpe
+		var a := atan2(dz, dx) + rnd(-.8, .8); var v := rnd(5, 12) * fz
+		part(x, rnd(.6, 1.5), z, cos(a) * v, rnd(.5, 4), sin(a) * v, 0xfff2c0, rnd(.15, .32), 8, rnd(.5, .95))
+	for i in 6: part(x + rnd(-.3, .3), .2, z + rnd(-.3, .3), dx * 3 + rnd(-2, 2), rnd(2, 5), dz * 3 + rnd(-2, 2), 0x7cc84a, .6, 14, rnd(.4, .7))
+	if fuego:   # entrada cargada: llamarada
+		var cs := [0xffe066, 0xffa020, 0xff5a1a]
+		mfx.fb("impacto", Vector3(x, 1.1, z), 2.6 + fz, .22, {"tint": Color("#ff9a3a")})
+		for i in 26: var a := rnd(0, TAU); var v := rnd(2, 8); part(x, rnd(.4, 1.6), z, cos(a) * v + dx * 4, rnd(1, 6), sin(a) * v + dz * 4, cs[i % 3], rnd(.25, .55), 2, rnd(.7, 1.3))
+static var _raya_t: ImageTexture
+func _raya_tex() -> ImageTexture:   # tierra raspada: oscura al centro, orilla despareja
+	if _raya_t: return _raya_t
+	var n := FastNoiseLite.new(); n.seed = 7; n.frequency = .06; var im := Image.create(128, 32, true, Image.FORMAT_RGBA8)
+	for y in 32:
+		for px in 128:
+			var v := absf(y - 15.5) / 15.5; var u := px / 127.0; var r := n.get_noise_2d(px * 1.0, y * 3.0)
+			var a := (1.0 - smoothstep(.45, .85, v + r * .5)) * smoothstep(0.0, .12, u + r * .08) * (1.0 - smoothstep(.93, 1.0, u - r * .05))
+			var c := Color(.20, .125, .06).lerp(Color(.34, .23, .12), clampf(.5 + r * 1.4, 0, 1)); im.set_pixel(px, y, Color(c, a * .88))
+	im.generate_mipmaps(); _raya_t = ImageTexture.create_from_image(im); return _raya_t
+func raya(p) -> void:   # marca de la barrida en el pasto: crece mientras barre y se borra en 6 s
+	var x0: float = p.x; var z0: float = p.z; var q := PlaneMesh.new(); q.size = Vector2(1, .8)
+	var m := StandardMaterial3D.new(); m.albedo_texture = _raya_tex(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.render_priority = -2
+	var n := M(q, m, null, Vector3(x0, .035, z0)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false
+	var S := {"fin": -1.0, "nx": 0.0}
+	fxfn(func(e, _dt):
+		if S.fin < 0:
+			var dx: float = p.x - x0; var dz: float = p.z - z0; var l := sqrt(dx * dx + dz * dz)
+			if l > 11.0: S.fin = e.t; return true
+			if l > .4: n.visible = true; n.position = Vector3(x0 + dx / 2, .035, z0 + dz / 2); n.rotation.y = -atan2(dz, dx); n.scale = Vector3(l, 1, 1)
+			if randf() < .7: part(p.x, .15, p.z, -dx * .3 + rnd(-1, 1), rnd(1.5, 3.5), -dz * .3 + rnd(-1, 1), [0x5a3a1c, 0x7cc84a][randi() % 2], .5, 12, rnd(.35, .7))
+			if p.act != "slide" or e.t > 1.0: S.fin = e.t
+			return true
+		var k: float = (e.t - S.fin) / 6.0; m.albedo_color.a = 1.0 - smoothstep(.55, 1.0, k); return k < 1.0
+	, n)
