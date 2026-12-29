@@ -720,7 +720,7 @@ func gkP(k) -> Dictionary:
 # v383: el balón y las manos se encuentran en un plano un poco delante del cuerpo; el dibujo lleva las manos a ese punto exacto
 const GK_UNA := 33.0   # v385: desde esta rapidez la para a una mano (el golpe le lleva el brazo)
 const GK_FR := .75
-const GK_SUPER := .7   # hasta qué distancia aguanta un súper tiro sin que se le doblen las manos (más ALC * .008)
+const GK_SUPER := .95   # hasta qué distancia aguanta un súper tiro sin que se le doblen las manos (más ALC * .008)
 func gkFr(k) -> float: return k.frP if k.plan == "paso" and k.frP > 0 else GK_FR   # puño y manotazo: más adelante, con el brazo estirado
 func _gkHit(k, c, d: float) -> void: k.hitX = k.x + d * gkFr(k); k.hitY = c.y; k.hitZ = c.z; k.hitT = maxf(c.t, .001)
 # termina el lance en el piso (sin "noquearlo": así la caída y la levantada no se cortan)
@@ -1543,6 +1543,12 @@ func attackMode(t = 0) -> bool:
 	if ball.gk: return ball.gk.team == t
 	if ball.passTo: return ball.passTo.team == t
 	return ball.lastTeam == t and ball.y > .6
+var ultC = null; var ultT := -9.0
+func _chaser(t: int, mates: Array) -> Array:
+	var tgt = landing() if ball.cross else {"x": ball.x + ball.vx * .3, "z": ball.z + ball.vz * .3}
+	var dist = func(m): return hypot(m.x - tgt.x, m.z - tgt.z)
+	var ch = stickyPick("ch%d" % t, sort_by(mates, dist), dist, 1.5)
+	return [null if ch and ch == ctrlOf(t) else ch, tgt]
 func aiTarget(p, dt: float) -> Dictionary:
 	var d = dirOf(p.team); var c = ball.owner; var gx = -d * L; var s = p.slot if p.slot else {"x": -9.0, "z": 0.0, "r": "MED"}
 	var homeX: float = s.x * d; var homeZ: float = s.z; var bx = clampf_(ball.x, -L + 6, L - 6)
@@ -1560,6 +1566,13 @@ func aiTarget(p, dt: float) -> Dictionary:
 			tx = ball.x + ball.vx * .25; tz = ball.z + ball.vz * .25
 		return {"tx": tx, "tz": tz, "spd": RUN}
 	var mates = fieldOf(p.team)
+	var urge := false
+	# v390: con el balón en el aire la jugada sigue viva: el más cercano va por él y los demás leen a quién va, no regresan a su lugar
+	if c: ultC = c; ultT = T
+	elif not ball.gk:
+		var ch = _chaser(p.team, mates)
+		if ch[0] == p: return {"tx": clampf_(ch[1].x, -L + 1, L - 1), "tz": clampf_(ch[1].z, -HW + 1, HW - 1), "spd": RUN, "urge": true}
+		c = ball.passTo if ball.passTo else (ultC if ultC and T - ultT < 1.1 else null)
 	var quieto := true   # v290: si llega a su lugar, sigue moviéndose (no se queda parado)
 	if c and c.team == p.team:
 		# v290 (estilo Strikers): desmarques. Cada tanto cada uno elige una carrera nueva hacia el espacio libre
@@ -1605,15 +1618,16 @@ func aiTarget(p, dt: float) -> Dictionary:
 		var flp = fl.filter(func(m): return m != cu)
 		var pk = func(): return stickyPick("pr%d" % p.team, flp, func(m): return d2(m, c), 1.2)
 		var presser = (pk.call() if pressT1 > 0 else null) if H1 else pk.call() if p.team == 1 else (pk.call() if AI0 or pressT > 0 else null)
+		if ball.owner != c: presser = null   # v390: con el pase en el aire ya va uno por el balón; los demás tapan opciones
 		if p == presser:
-			quieto = false
-			tx = ball.x + ball.vx * .15; tz = ball.z + ball.vz * .15; spd = RUN
+			quieto = false; urge = true
+			tx = c.x + c.vx * .16; tz = c.z + c.vz * .16; spd = RUN   # v390: persigue al hombre, no a cada toquecito del balón
 			var dc = d2(p, c); var gl = hypot(gx - c.x, c.z); if gl == 0: gl = 1
 			var ux: float = (gx - c.x) / gl; var uz: float = -c.z / gl
 			if dc > 1.7 and dc < 4.2 and (p.x - c.x) * ux + (p.z - c.z) * uz > .4 and c.vx * ux + c.vz * uz > .5: tx = c.x + ux * 1.5; tz = c.z + uz * 1.5; spd = RUN * .62
 			p.react = or0(p.react) - dt
 			var tk: float = D.tack if p.team == 1 else 1.0
-			if p.react <= 0 and p.tcd <= 0 and d2(p, c) < 1.9:
+			if p.react <= 0 and p.tcd <= 0 and d2(p, c) < 1.9 and ball.owner == c:
 				p.react = rand(.5, 1.1) * D.think / tk
 				var lado2: float = absf(sin(p.face) * c.vx + cos(p.face) * c.vz) / maxf(.5, hypot(c.vx, c.vz))
 				if d2(p, c) < 1.3 and lado2 > .8 and hypot(c.vx, c.vz) > 4 and randf() < .35 * p.defMul * tk: shove(p, c)   # v306: hombro con hombro corriendo a la par
@@ -1622,7 +1636,7 @@ func aiTarget(p, dt: float) -> Dictionary:
 					var pw = rand(.4, 1) if dd > (1.5 if ts == "slide" else 1.25) else (rand(.3, .8) if randf() < .25 else 0.0)
 					if ts == "slide" or dd < 1.35 + .3 * pw: startAct(p, ts, c.x - p.x, c.z - p.z, pw)
 			# v306: barrida desde 2-3 m en vez de perseguirlo (apunta a donde va a estar)
-			elif p.react <= 0 and p.tcd <= 0 and tackleStyle(p) == "slide" and d2(p, c) < 3.0:
+			elif p.react <= 0 and p.tcd <= 0 and tackleStyle(p) == "slide" and d2(p, c) < 3.0 and ball.owner == c:
 				p.react = rand(.6, 1.2) * D.think / tk
 				if randf() < .3 * p.defMul * tk: startAct(p, "slide", c.x + c.vx * .2 - p.x, c.z + c.vz * .2 - p.z, rand(.6, 1))
 		elif p == stickyPick("cb%d" % p.team, flp.filter(func(m): return m != presser), func(m): return d2(m, c), 1.5) and d2(p, c) < 16:
@@ -1652,7 +1666,7 @@ func aiTarget(p, dt: float) -> Dictionary:
 		var fl2 = sort_by(mates, dist)
 		var chaser = stickyPick("ch%d" % p.team, fl2, dist, 1.5)
 		if chaser and chaser == ctrlOf(p.team): chaser = null
-		if chaser == p: tx = tgt.x; tz = tgt.z; spd = RUN; quieto = false
+		if chaser == p: tx = tgt.x; tz = tgt.z; spd = RUN; quieto = false; urge = true
 		else: tx = clampf_(homeX + bx * .55, -L + 3, L - 3); tz = clampf_(homeZ * .85 + ball.z * .3, -HW + 2, HW - 2)
 	if c and c.team == p.team:   # v343: no se amontonan: 5 m entre compañeros y más lejos del que lleva el balón
 		for m in mates:
@@ -1661,22 +1675,19 @@ func aiTarget(p, dt: float) -> Dictionary:
 			if el < mn: 
 				if el < .1: ex = 0.0; ez = 1.0 if p.idx % 2 == 0 else -1.0; el = 1.0
 				tx += ex / el * (mn - minf(el, mn)) * .7; tz += ez / el * (mn - minf(el, mn)) * .7
-	var dd2 = hypot(tx - p.x, tz - p.z)
-	# v290: ya en su lugar no se queda parado: va y viene en un circulito, trotando y acomodándose
-	if quieto and dd2 < 2.2:
-		var ph: float = T * 1.15 + p.idx * 1.7
-		tx += cos(ph) * 1.6; tz += sin(ph * 1.3) * 1.3; dd2 = hypot(tx - p.x, tz - p.z)
-		return {"tx": clampf_(tx, -L + 1, L - 1), "tz": clampf_(tz, -HW + 1, HW - 1), "spd": RUN * .5}
-	if spd < RUN * .95 and dd2 < 7: spd = RUN * (.42 + .05 * dd2)
-	return {"tx": clampf_(tx, -L + 1, L - 1), "tz": clampf_(tz, -HW + 1, HW - 1), "spd": spd}
+	return {"tx": clampf_(tx, -L + 1, L - 1), "tz": clampf_(tz, -HW + 1, HW - 1), "spd": spd, "urge": urge}
 func aiCarrier(p, dt: float) -> Dictionary:
 	var d = dirOf(p.team); var gx = d * L; var distGoal = hypot(gx - p.x, p.z)
 	if p.charging:
 		p.charge = minf(1, p.charge + dt * 1.1 * p.chargeMul)
 		if p.charge >= p.chargeTarget: shoot(p, p.charge)
 		return {"tx": p.x, "tz": p.z, "spd": 0.0}
-	var tx = gx; var tz: float = p.z * .5 + sin(T * 1.4 + p.idx) * 2.5; var o = nearestOpp(p); var od: float = d2(p, o) if o else 99.0
-	if o and od < 4.5 and (o.x - p.x) * d > -.5: tz = p.z + (1 if o.z < p.z else -1) * 4; tx = p.x + d * 5
+	var tx = gx; var tz: float = p.z * .5 + sin(T * .7 + p.idx) * 2.5; var o = nearestOpp(p); var od: float = d2(p, o) if o else 99.0
+	p.esqT = or0(p.esqT) - dt
+	if o and od < 4.5 and (o.x - p.x) * d > -.5:   # v390: escoge por dónde rodearlo y lo sostiene (antes cambiaba de lado a cada instante)
+		if p.esqT <= 0: p.esqL = 1 if o.z < p.z else -1; p.esqT = .75
+		if absf(p.z) > HW - 3.0: p.esqL = -sgn(p.z)
+	if p.esqT > 0 and p.esqL: tz = p.z + p.esqL * 4; tx = p.x + d * 5
 	# v306: regate lateral: si un rival le sale de frente, amaga y da un paso rápido al costado
 	p._dribCD = or0(p._dribCD) - dt
 	if o and od < 2.8 and (o.x - p.x) * d > .3 and p._dribCD <= 0 and randf() < .5:   # v343: usa los mismos regates que el jugador
@@ -1802,16 +1813,57 @@ func gm(p) -> Dictionary: return GM[Titan.group_of(p.card.id) if p.card else "me
 func _maniobra(p, k: String, e: float, s: float) -> void:
 	p.mov = {"k": k, "t": 0.0, "dur": gm(p)[k] * (.92 if isCtrl(p) else 1.0), "d0": atan2(p.vx, p.vz), "e": e, "s0": s}; p.movN = or0(p.movN) + 1; p.movCD = p.mov.dur + (.12 if isCtrl(p) else .55); manio[k] = int(manio.get(k, 0)) + 1
 var manio := {}
-# v356: los que no llevan el balón: el destino no brinca, corren en arco cuando va lejos y cada quien trae su ritmo
+# v390: los que no llevan el balón se mueven con intención: escogen a dónde ir y con qué paso (parado, camina, trota, corre) y lo sostienen;
+# solo cambian de idea si ya llegaron, si la jugada cambió de dueño (cada quien reacciona a su tiempo) o si el lugar de verdad se movió
+const MARCHA := [0.0, 1.75, 3.9, 7.0]
+const SOSTEN := [.9, 1.2, 1.25, 1.1]   # lo mínimo que dura cada paso
 func _natural(p, r: Dictionary, dt: float) -> Dictionary:
-	var db := hypot(ball.x - p.x, ball.z - p.z); var k := 1.0 - exp(-dt * (13.0 if db < 5.0 else 5.0)); var tx: float = r.tx; var tz: float = r.tz
-	if p.txT and T - float(p.txT) < .3: tx = lerpf(p.txS, tx, k); tz = lerpf(p.tzS, tz, k)
-	p.txS = tx; p.tzS = tz; p.txT = T + .0001
-	var dx: float = tx - p.x; var dz: float = tz - p.z; var l: float = hypot(dx, dz); var spd: float = r.spd
-	if l > 4.5 and db > 4.0:   # arco: se abre hacia un lado y va cerrando al llegar
-		var lado := 1.0 if (int(p.idx) + int(T / 4.0)) % 2 == 0 else -1.0; var o := minf(2.6, (l - 4.5) * .30) * lado; tx = clampf(tx - dz / l * o, -L + 1, L - 1); tz = clampf(tz + dx / l * o, -HW + 1, HW - 1)
-	if db > 6.0: spd *= 1.0 + .10 * sin(T * .9 + float(p.idx) * 2.3) - .04
-	return {"tx": tx, "tz": tz, "spd": spd}
+	var cerca := hypot(ball.x - p.x, ball.z - p.z); var c = ball.owner if ball.owner else ball.gk; var due: int = c.team if c else -1
+	if r.get("urge", false):   # va por el balón: reacciona de inmediato, pero con el paso parejo
+		p.inT = 0.0; p.inX = r.tx; p.inZ = r.tz; p.inM = 3; p.inD = due
+		p.inV = move_toward(float(or0(p.inV)), r.spd, dt * 9.0) if or0(p.inV) > 2.0 else r.spd
+		return {"tx": r.tx, "tz": r.tz, "spd": p.inV}
+	var nuevo: bool = not p.inX is float or T - float(or0(p.inU)) > .3; p.inU = T
+	p.inT = or0(p.inT) - dt; p.inE = or0(p.inE) + dt
+	if nuevo: p.inX = float(p.x); p.inZ = float(p.z); p.inM = 0; p.inT = 0.0; p.inE = 0.0; p.inD = due; p.inOx = 0.0; p.inOz = 0.0; p.inV = hypot(p.vx, p.vz)
+	if due != p.inD and due >= 0:   # cambió de dueño: se da cuenta un instante después
+		p.inD = due; p.inT = minf(p.inT, .10 + .28 * absf(sin(float(p.idx) * 2.7 + floorf(T))))
+	var gx: float = r.tx + p.inOx; var gz: float = r.tz + p.inOz
+	var falta := hypot(p.inX - p.x, p.inZ - p.z); var movio := hypot(gx - p.inX, gz - p.inZ); var lejos := hypot(gx - p.x, gz - p.z)
+	var llego: bool = falta < (.55 if p.inM < 3 else 1.1)
+	var decide: bool = p.inT <= 0 and (llego or movio > 2.4 or p.inM == 0)
+	if not decide and p.inE > .45 and movio > 6.5: decide = true   # la jugada se fue para otro lado
+	if decide:
+		if llego and movio < 2.4 and p.inM > 0:   # llegó: descansa y luego busca otro huequito
+			p.inM = 0; p.inT = rand(.8, 1.9); p.inE = 0.0
+			var an := randf() * TAU; var rr := rand(1.6, 3.0); p.inOx = cos(an) * rr; p.inOz = sin(an) * rr
+		else:
+			var m := 0
+			if lejos > 7.0 or (r.spd > RUN * .97 and lejos > 3.4): m = 3
+			elif lejos > 3.2: m = 2
+			elif lejos > 1.0: m = 1
+			if due >= 0 and due != p.team and (p.x - ball.x) * dirOf(p.team) > 1.0 and lejos > 4.0: m = 3   # lo rebasaron: regresa a todo
+			var hv := hypot(p.vx, p.vz)
+			if hv > 2.5 and lejos < 6.0 and ((gx - p.x) * p.vx + (gz - p.z) * p.vz) / (hv * maxf(lejos, .01)) < -.2: m = 0   # le quedó atrás y cerca: afloja y se acomoda, no da media vuelta a toda
+			if m != p.inM or movio > 2.4 or p.inM == 0:
+				if m != p.inM: p.inE = 0.0
+				p.inM = m; p.inT = float(SOSTEN[m]) * rand(.9, 1.45); p.inX = gx; p.inZ = gz
+	elif p.inM > 0: var kk := 1.0 - exp(-dt * (2.2 if p.inM == 3 else 1.3)); p.inX = lerpf(p.inX, gx, kk); p.inZ = lerpf(p.inZ, gz, kk)   # sigue a la jugada sin brincos
+	if p.inM >= 2:   # lo que buscaba ya le quedó atrás y cerca: afloja en vez de dar media vuelta a toda
+		var hq := hypot(p.vx, p.vz); var ax: float = p.inX - p.x; var az: float = p.inZ - p.z; var al := hypot(ax, az)
+		if hq > 3.0 and al < 6.5 and (ax * p.vx + az * p.vz) / (hq * maxf(al, .01)) < -.15: p.inM = 0; p.inT = .45; p.inE = 0.0
+	if p.inM == 0:   # se va parando por donde iba, no clava los pies de golpe
+		var hs := hypot(p.vx, p.vz); p.inV = maxf(0.0, minf(or0(p.inV), hs + .3) - dt * 7.5)
+		if p.inV < .5 or hs < .4: p.inV = 0.0; return {"tx": p.x, "tz": p.z, "spd": 0.0}
+		return {"tx": clampf(p.x + p.vx / hs * 3.0, -L + 1, L - 1), "tz": clampf(p.z + p.vz / hs * 3.0, -HW + 1, HW - 1), "spd": p.inV}
+	var dx: float = p.inX - p.x; var dz: float = p.inZ - p.z; var l: float = maxf(hypot(dx, dz), .01); var tx: float = p.inX; var tz: float = p.inZ
+	if l > 5.0 and cerca > 4.0:   # se abre un poco y va cerrando al llegar
+		var o := minf(2.2, (l - 5.0) * .26) * (1.0 if int(p.idx) % 2 == 0 else -1.0); tx -= dz / l * o; tz += dx / l * o
+	var v: float = MARCHA[p.inM]
+	if p.inM == 3: v = maxf(6.4, minf(float(r.spd), RUN) if r.spd > 6.4 else 6.6)
+	v = minf(v, sqrt(2.0 * 6.0 * l) + .6)   # al ir llegando afloja: carrera, trote, y se acomoda
+	p.inV = move_toward(float(or0(p.inV)), v, dt * 11.0)
+	return {"tx": clampf(tx, -L + 1, L - 1), "tz": clampf(tz, -HW + 1, HW - 1), "spd": p.inV}
 func _mueve(p, dvx: float, dvz: float, dt: float, mov0) -> void:
 	var G := gm(p); var ctrl: bool = isCtrl(p); var con: bool = ball.owner == p; var ds := hypot(dvx, dvz); var s := hypot(p.vx, p.vz)
 	var h: float = atan2(p.vx, p.vz) if s > .2 else float(p.face); var hd := atan2(dvx, dvz) if ds > .3 else h; var e := wrapf(hd - h, -PI, PI); p.lead = e; p.movCD = or0(p.movCD) - dt

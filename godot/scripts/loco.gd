@@ -21,7 +21,7 @@ static func limpiar() -> void: S.clear()
 static func st(p) -> Dictionary:
 	if not S.has(p):
 		S[p] = {"yaw": float(p.face), "vx": 0.0, "vz": 0.0, "ax": 0.0, "az": 0.0, "roll": 0.0, "pitch": 0.0,
-			"mira": false, "rel": 0.0, "skid": 0.0, "skid_yaw": 0.0, "skid_cd": 0.0, "humo": 0.0, "pasto": 0.0, "barre": false, "polvo": 0.0}
+			"mira": false, "rel": 0.0, "skid": 0.0, "skid_yaw": 0.0, "skid_cd": 0.0, "humo": 0.0, "pasto": 0.0, "barre": false, "polvo": 0.0, "vio": false, "vioT": 0.0, "marco": false, "dir": "", "dirT": 0.0}
 	return S[p]
 
 static func angw(a: float) -> float: return fposmod(a + PI, TAU) - PI
@@ -58,17 +58,20 @@ static func orientar(mv, p, t: Titan, dt: float) -> Vector3:
 		target = s.skid_yaw
 		s.pasto -= dt
 		if s.pasto <= 0.0 and sp > 1.5: s.pasto = 0.07; mv.pasto(p)
-	elif not ocupado and b.owner != null and b.owner.team != p.team and not p.gk and Vector2(b.owner.x - p.x, b.owner.z - p.z).length() < 5.0 and sp < Sim.RUN * 0.8:
+	elif not ocupado and b.owner != null and b.owner.team != p.team and not p.gk and Vector2(b.owner.x - p.x, b.owner.z - p.z).length() < (6.2 if s["marco"] else 4.6) and sp < Sim.RUN * (0.86 if s["marco"] else 0.70):
 		# ---- v307: marcando de cerca al que lleva el balón: postura de defensa, lo mira de frente y se mueve de lado ----
 		var oyaw := atan2(b.owner.x - p.x, b.owner.z - p.z); target = oyaw; s.mira = true; s.marca = true
-		s.rel = angw(atan2(vx, vz) - oyaw) if sp > 0.7 else 0.0
-	elif not ocupado and b.owner != p and sp > 0.7 and sp < Sim.RUN * 0.95:
-		# ---- sin balón: si va hacia atrás o de lado respecto a la jugada, sigue mirando al balón ----
-		var dbx: float = b.x - p.x; var dbz: float = b.z - p.z; var db := sqrt(dbx * dbx + dbz * dbz)
-		if db < MIRA_MAX and db > 1.6:
-			var vyaw := atan2(vx, vz); var byaw := atan2(dbx, dbz)
-			if absf(angw(vyaw - byaw)) > MIRA_ANG:
-				target = byaw; s.mira = true; s.rel = angw(vyaw - byaw)
+		s.rel = angw(atan2(nvx, nvz) - oyaw) if sp > 0.7 else 0.0
+	elif not ocupado and b.owner != p and sp > 0.7:
+		# ---- sin balón: si trota hacia atrás o de lado respecto a la jugada, sigue mirando al balón; corriendo fuerte ve hacia donde corre ----
+		var dbx: float = b.x - p.x; var dbz: float = b.z - p.z; var db := sqrt(dbx * dbx + dbz * dbz); var vyaw := atan2(nvx, nvz); var byaw := atan2(dbx, dbz); var an := absf(angw(vyaw - byaw))
+		s.vioT += dt; var q: bool = s.vio   # v390: lo decide y lo sostiene (antes prendía y apagaba a cada instante)
+		if s.vio: q = db < MIRA_MAX + 2.0 and db > 1.3 and an > 0.80 and sp < 5.9
+		else: q = db < MIRA_MAX and db > 2.2 and an > MIRA_ANG + 0.12 and sp < 4.7
+		if q != s.vio and (s.vioT > 0.55 or sp > 6.6): s.vio = q; s.vioT = 0.0
+		if s.vio: target = byaw; s.mira = true; s.rel = angw(vyaw - byaw)
+	if not s.mira: s.dir = ""
+	s["marco"] = s.marca; s.dirT += dt
 	# ---- hacia dónde mira, con peso (no gira en seco) ----
 	if t.cur.begins_with("c/m_"): s.yaw = float(p.face); s.mira = false   # v356: la maniobra ya trae su giro
 	elif ocupado:   # v307: aun ocupado gira rápido pero sin saltar de un cuadro a otro (la barrida sí sale en seco)
@@ -120,8 +123,11 @@ static func anim_dir(p) -> String:
 	var s := st(p)
 	if not s.mira: return ""
 	if s.get("marca", false) and absf(s.rel) < 0.8: return ""
-	var r: float = s.rel; var a := absf(r)
-	if a > 2.62: return "jog_back"
-	# r > 0 = se mueve hacia su izquierda (mira a +Z, su izquierda es +X)
-	if a > 1.96: return "back_diag_l" if r > 0 else "back_diag_r"
-	return "strafe_l" if r > 0 else "strafe_r"
+	var r: float = s.rel; var a := absf(r); var h := 0.26   # v390: para cambiar de paso tiene que pasarse de la orilla y haber durado
+	var act: String = s.dir; var n := "strafe" if a <= 1.96 else ("back_diag" if a <= 2.62 else "jog_back")
+	if act != "":
+		var fam := act.trim_suffix("_l").trim_suffix("_r")
+		if s.dirT < 0.42 or (fam == "strafe" and a < 1.96 + h) or (fam == "back_diag" and a > 1.96 - h and a < 2.62 + h * .8) or (fam == "jog_back" and a > 2.62 - h): n = fam
+	if n != "jog_back": n += "_l" if (r > 0 if s.dirT > 0.42 or act == "" or act == "jog_back" else act.ends_with("_l")) else "_r"
+	if n != act: s.dir = n; s.dirT = 0.0
+	return n

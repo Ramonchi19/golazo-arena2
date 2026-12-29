@@ -977,15 +977,18 @@ func _loco(p, t: Titan, sp: float) -> void:
 			n = ("gk_step_r" if lat > 0 else "gk_step_l") if absf(lat) > .9 else "gk_idle_low"; ts = 1.0 if n == "gk_idle_low" else clampf(absf(lat) / 3, .7, 1.5)
 		else: n = "sprint" if sp > 4.5 else ("jog" if sp > 1.2 else "gk_idle")
 	elif sp < 2.2 and Loco.marcando(p) and t.has_anim("ready"): n = "ready"   # v307: agachado, piernas abiertas, esperando al rival
-	elif sp < .7: n = "idle_ball" if b.owner == p and t.has_anim("idle_ball") else "idle"
+	elif sp < (.45 if t.cur in LOCO or t.cur in DIRS else .9): n = "idle_ball" if b.owner == p and t.has_anim("idle_ball") else "idle"
 	elif Loco.anim_dir(p) != "" and t.has_anim(Loco.anim_dir(p)):
 		n = Loco.anim_dir(p); ts = clampf(sp / 5.0, .8, 1.6)
 	else:
 		var r: float = sp / (Sim.RUN * (p.spdMul if p.spdMul else 1.0))
 		# v358: el que arranca a correr sostiene la carrera (antes cambiaba de marcha cada 0.4 s y se veía nervioso)
-		if t.corre: t.corre = r > .50 or (T - t.corre_t < .55 and r > .34)
-		elif r > .74: t.corre = true; t.corre_t = T
-		n = "sprint" if t.corre else ("trot" if r < .6 and Titan.group_of(t.id) == "peq" else "jog")
+		var va: bool = sim.user != p and p._r is Dictionary and float(p._r.get("spd", 0.0)) > 6.2   # v390: si ya decidió correr entra directo a la carrera y no la suelta por aflojar en una curva
+		if t.corre:
+			t.corre = r > .54 or (r > .34 and (va or T - t.corre_t < .60))
+			if not t.corre: t.corre_t = T
+		elif (r > .78 or (va and r > .46)) and (T - t.corre_t > .40 or r > .88): t.corre = true; t.corre_t = T
+		n = "sprint" if t.corre else ("trot" if r < (.66 if t.cur == "trot" else .52) and Titan.group_of(t.id) == "peq" else "jog")
 	if sp < .7: t.corre = false
 	if not t.has_anim(n): n = "idle"
 	var nat := func(k: String) -> float:
