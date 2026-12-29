@@ -39,11 +39,12 @@ vec3 pl_sum(vec3 p, vec3 n){ vec3 s = vec3(0.0); for (int i = 0; i < 8; i++){ if
 varying vec3 plv;
 varying vec3 vkp;
 varying vec3 vkn;
+varying float vliso;   // v361: 1 = normal, .5 = orilla del short (sin número), 0 = forro de la cintura
 varying vec3 wn;
 
 void vertex() {
 	// posición de reposo (antes de la animación) guardada en CUSTOM0: el uniforme se proyecta sobre el reposo, como en la web
-	vkp = CUSTOM0.xyz; vkn = vec3(0.0, 0.0, CUSTOM0.w);
+	vliso = COLOR.a; vkp = CUSTOM0.xyz; vkn = vec3(0.0, 0.0, CUSTOM0.w);
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	vao = COLOR.r;
 	plv = pl_sum((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(wn));
@@ -65,7 +66,7 @@ void fragment() {
 			float lum = pow(max(dot(c, vec3(0.299, 0.587, 0.114)), 0.0), 0.4545);
 			float shd = km.r > 0.5 ? clamp(lum / kit_ref, 0.5, 1.3) : clamp(lum / 0.88, 0.5, 1.15);
 			vec3 col;
-			if (vkp.y < kit_box.z) { col = vkp.y > kit_knee ? kit_short : kit_sock; }
+			if (vkp.y < kit_box.z || (vliso < 0.75 && km.r > 0.5)) { col = vkp.y > kit_knee ? kit_short : kit_sock; }
 			else {
 				float u = clamp((vkp.x - kit_box.x) / (kit_box.y - kit_box.x), 0.0, 1.0);
 				float v = clamp((vkp.y - kit_box.z) / (kit_box.w - kit_box.z), 0.0, 1.0);
@@ -117,7 +118,7 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.62, 0.45, piel), 0.9, tela) * (1.0 - 0.6 * bota);
 	// ambiente (cielo/suelo de la arena) con pliegues oscuros + faroles + contorno de luz + golpe
 	float w = clamp(dot(N, normalize(sun_dir)) * 0.5 + 0.5, 0.0, 1.0);
-	EMISSION = c * (hemi * ao * mix(shade * 0.8, 1.05, smoothstep(0.3, 0.8, w)) + plv * ao) + rim_col * rim * pow(fr, 3.0) * mix(1.0, 1.25, tela) + flash;
+	EMISSION = c * (hemi * ao * mix(shade * 0.8, 1.05, smoothstep(0.3, 0.8, w)) + plv * ao) + rim_col * rim * smoothstep(0.0, 0.4, vliso) * pow(fr, 3.0) * mix(1.0, 1.25, tela) + flash;
 	if (hielo > 0.0) {   // brillitos que titilan sobre el hielo
 		vec3 qg = vkp * (90.0 / model_h);
 		float gl = fract(sin(dot(floor(qg), vec3(7.13, 157.1, 113.7))) * 43758.5453);

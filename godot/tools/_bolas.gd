@@ -3,7 +3,7 @@ extends SceneTree
 class V:
 	var r := 0; var g := 0
 	func raya(_p): r += 1
-	func golpe(_a, _b, _c, _d, _e, _f): g += 1
+	func golpe(_a, _b, _c, _d, _e, _f, _g = 0): g += 1
 	func regate_fx(p): p.regCD0 = 1.0; reg += 1
 	var reg := 0
 func _init():
@@ -24,5 +24,6 @@ func _init():
 				for o in s.players:
 					if o != p and o.team == p.team and not o.gk and not p.gk: mn = minf(mn, s.d2(p, o))
 			suma += cerca; sep += mn; c3 += 1 if cerca >= 3 else 0
+		print(s.tipos_c)
 		print("marcador %s  BLOQ %d  CHOQ %d  REG %d  RAYAS %d  GOLPES %d  cerca prom %.2f  3+ %.1f%%  sepMin %.2f  malos %d" % [s.score, s.bloqueos, s.choques, v.reg, v.r, v.g, float(suma) / n, 100.0 * c3 / n, sep / n, nan])
 	quit()

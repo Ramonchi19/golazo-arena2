@@ -60,6 +60,7 @@ static void paso(F vort,F flot,F frena,F enfria,F hollin){
 static void rampa(F t,F*c){ // rojo hondo -> naranja -> amarillo -> blanco
  static const F RP[7][4]={{0,0,0,0},{.16f,.10f,.004f,0},{.34f,.78f,.05f,.004f},{.55f,1.45f,.24f,.02f},{.80f,1.9f,.75f,.10f},{1.15f,2.2f,1.7f,.6f},{1.7f,2.6f,2.4f,1.7f}};
  t=cl(t,0,1.69f);int i=0;while(t>RP[i+1][0])i++;F s=(t-RP[i][0])/(RP[i+1][0]-RP[i][0]);for(int k=0;k<3;k++)c[k]=RP[i][k+1]+(RP[i+1][k+1]-RP[i][k+1])*s;}
+static int POL=0;
 static F ZM=.71f;
 static void dibuja(const char*fn,int P){
  // sombra propia: luz desde arriba-izquierda; y resplandor del fuego sobre el humo (desenfoque barato)
@@ -80,13 +81,20 @@ static void dibuja(const char*fn,int P){
   F s0=(NY-oy)/sa; ox-=dx*s0;oy-=dy*s0;oz-=dz*s0;F tr=1,c[3]={0,0,0};
   F jt=fmodf(sinf(i*12.9898f+j*78.233f)*43758.5f,1);jt=fabsf(jt)*.5f;for(F s=jt;s<NY/sa+2&&tr>.01f;s+=.5f){F X=ox+dx*s,Y=oy+dy*s,Z=oz+dz*s;if(Y<0)break;if(X<1||X>N-2||Z<1||Z>N-2||Y>NY-2)continue;
    F t=smp(T,X,Y,Z),d=smp(D,X,Y,Z);if(t<.02f&&d<.01f)continue;F su=(d*.24f+cl(t,0,1)*.10f)*.5f;F ab=1-expf(-su);F e[3];rampa(t,e);F l=smp(L,X,Y,Z),g=smp(A,X,Y,Z);
-   F hu[3]={.016f+.070f*l+g*.85f,.012f+.055f*l+g*.13f,.010f+.044f*l+g*.010f};F fu=cl((t-.12f)*4,0,1);
+   F hu[3]={.016f+.070f*l+g*.85f,.012f+.055f*l+g*.13f,.010f+.044f*l+g*.010f};F fu=cl((t-.12f)*4,0,1);if(POL){fu=0;F k=.20f+.95f*l;hu[0]=.50f*k;hu[1]=.345f*k;hu[2]=.225f*k;}
    for(int k=0;k<3;k++)c[k]+=tr*ab*(hu[k]*(1-fu*.8f)+e[k]*fu*1.15f);tr*=1-ab;}
   // orillas de la hoja limpias
   F bx=cl((.5f-fabsf((i+.5f)/P-.5f))*12,0,1),by=cl((.5f-fabsf((j+.5f)/P-.5f))*12,0,1),bb=bx*by;
   F*o=im+(j*P+i)*4;o[0]=c[0]*bb;o[1]=c[1]*bb;o[2]=c[2]*bb;o[3]=(1-tr)*bb;}
  FILE*f=fopen(fn,"wb");fwrite(im,16,P*P,f);fclose(f);free(im);}
 int main(int n,char**a){int sem=atoi(a[1]),C=atoi(a[3]),P=atoi(a[4]);srand(sem*7919+13);F**L_[]={&u,&v,&w,&T,&D,&G,&p,&q,&dv,&t1,&cx,&cy,&cz,&cm,&L,&A};for(int i=0;i<16;i++)*L_[i]=calloc(SZ,4);
+ if(n>5){POL=1;ZM=.60f; // nube de tierra: anillo bajo que se abre y se enrolla
+  for(int k=0;k<34;k++){F th=2*M_PI*(k+rr(-.4f,.4f))/34,R=rr(3,13),el=rr(.05f,.75f);F X=N/2.f+cosf(th)*R,Y=rr(2,7),Z=N/2.f+sinf(th)*R,rad=rr(3.5f,7),sp=rr(7,20);
+   for(int z=Z-9;z<=Z+9;z++)for(int y=0;y<=Y+9;y++)for(int x=X-9;x<=X+9;x++){F d=sqrtf((x-X)*(x-X)+(y-Y)*(y-Y)+(z-Z)*(z-Z))/rad;if(d>1)continue;size_t i=I(x,y,z);F q_=1-d*d;
+    D[i]=fminf(2.4f,D[i]+q_*2.4f);u[i]+=q_*cosf(th)*cosf(el)*sp;v[i]+=q_*sinf(el)*sp*.7f;w[i]+=q_*sinf(th)*cosf(el)*sp;}}
+  for(int f=0;f<C;f++){for(int k=0;k<3;k++){remolino(f<8?1.5f:.7f);paso(.95f,0,f<8?.968f:.975f,.05f,0);for(size_t i=0;i<SZ;i++){D[i]=fmaxf(0,D[i]*(1-.0010f*f)-.00012f*f);if(D[i]>.02f)v[i]+=.035f;}}
+   char fn[256];sprintf(fn,"%s/%03d.raw",a[2],f);dibuja(fn,P);}
+  return 0;}
  for(int k=0;k<40;k++){ // bolsas de combustible disparadas hacia afuera
   int chorro=k<15;F th=chorro?2*M_PI*(k+rr(-.35f,.35f))/15:rr(0,2*M_PI),el=chorro?rr(.12f,.75f):rr(.2f,1.5f),R=chorro?rr(8,13):rr(1,9);
   F X=N/2.f+cosf(th)*cosf(el)*R,Y=3+sinf(el)*R*.8f,Z=N/2.f+sinf(th)*cosf(el)*R,rad=chorro?rr(3,5.2f):rr(3.5f,6.5f),sp=chorro?rr(7,14):rr(2,6);

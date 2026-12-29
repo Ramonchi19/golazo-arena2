@@ -139,6 +139,9 @@ func ballCarried(dt: float) -> void:
 	var p = ball.owner; var sp = hypot(p.vx, p.vz); var fx_ = sin(p.face); var fz = cos(p.face)
 	var fr = maxf(0, 1 - 1.25 * dt); ball.vx *= fr; ball.vz *= fr
 	p.touchT = or0(p.touchT) - dt
+	if p.mov or (p.arrT and T - float(p.arrT) < .32 and p.intent):   # v356: en la media vuelta y el corte el balón gira con el pie
+		var kb := 1.0 - exp(-dt * 16.0); ball.x = lerpf(ball.x, p.x + fx_ * .62, kb); ball.z = lerpf(ball.z, p.z + fz * .62, kb); ball.vx = p.vx; ball.vz = p.vz; ball.y = BR; ball.vy = 0.0; p.touchT = .06
+		ball.x = clampf(ball.x, -L + BR, L - BR); ball.z = clampf(ball.z, -HW + BR, HW - BR); return
 	var footX: float = p.x + fx_ * .45; var footZ: float = p.z + fz * .45; var dfoot = hypot(ball.x - footX, ball.z - footZ)
 	if dfoot < .5 and p.touchT <= 0:
 		var I = p.intent
@@ -146,8 +149,9 @@ func ballCarried(dt: float) -> void:
 			var fdot: float = fx_ * I.x + fz * I.z
 			var tgt: float = minf(p.intentSp if p.intentSp else RUN, RUN * 1.4) * p.spdMul * (1.35 if p.star > 0 else 1.0)
 			if fdot > .35:
+				var ei := clampf(wrapf(atan2(I.x, I.z) - p.face, -PI, PI), -.7, .7); I = {"x": sin(p.face + ei), "z": cos(p.face + ei)}   # v356: lo va llevando en curva
 				var along: float = p.vx * I.x + p.vz * I.z
-				var v: float = minf(tgt, maxf(0, along) + 2.6) * (1.1 + .02 * maxf(0, along)) * (1.95 - (p.dribMul if p.dribMul else 1.0))
+				var v: float = minf(tgt, maxf(0, along) + 3.6) * (1.1 + .02 * maxf(0, along)) * (1.95 - (p.dribMul if p.dribMul else 1.0))
 				ball.vx = I.x * maxf(2, v); ball.vz = I.z * maxf(2, v); p.touchT = clampf_(.4 - sp * .025, .2, .4)
 			else:
 				ball.vx = I.x * 2.6; ball.vz = I.z * 2.6; p.touchT = .3; p.noCol = .35; p.touchVis = .22
@@ -198,7 +202,7 @@ func ballFree(dt: float) -> void:
 		for u in players:
 			if u.gk or u.team == ball.lastTeam or u.stun > 0 or u.star > 0: continue
 			if hypot(u.x - ball.x, u.z - ball.z) < .8 and ball.y < 2.1:
-				var l = hs if hs else 1.0; knock(u, ball.vx / l, ball.vz / l, 11, 1.1)
+				var l = hs if hs else 1.0; knock(u, ball.vx / l, ball.vz / l, 11, 1.1); volado(u, ball.vx, ball.vz, "panza", 1.0)
 				_fx("run_over", [u]); ball.vx *= .85; ball.vz *= .85
 	if ball.z > HW - BR:
 		ball.z = HW - BR; ball.cv = null; ball.vz = -absf(ball.vz) * .75
@@ -284,7 +288,7 @@ func kickoff(team: int) -> void:
 		else:
 			var h = p.slot if p.slot else {"x": -8.0, "z": 0.0}
 			p.homeX = h.x * d; p.homeZ = h.z; p.x = p.homeX; p.z = p.homeZ
-		p.vx = 0.0; p.vz = 0.0; p.stun = 0.0; p.act = null; p.recover = 0; p.charging = false; p.charge = 0; p.slip = 0; p.celebrate = 0; p.react = null; p.gest = null; p.flyY = 0; p.flyVy = 0; p.spinT = 0; p.elecT = 0; p.getUp = 0; p._landed = false
+		p.vx = 0.0; p.vz = 0.0; p.stun = 0.0; p.act = null; p.recover = 0; p.charging = false; p.charge = 0; p.slip = 0; p.celebrate = 0; p.react = null; p.dive = 0; p.down = 0; p.plan = null; p.hitT = 0; p.prepT = 0; p.tapT = 0; p.clearT = 0; p.suelo = 0; p.gest = null; p.flyY = 0; p.flyVy = 0; p.spinT = 0; p.elecT = 0; p.getUp = 0; p.tumb = 0; p._landed = false
 		p.face = PI / 2 if d > 0 else -PI / 2
 		dust(p.x, p.z)
 	var fwd = func(t): return sort_by(fieldOf(t), func(a): return -(a.slot.x if a.slot else 0.0))[0]
@@ -317,7 +321,7 @@ func pass_ball(p, m, mult = null) -> void:
 	var sp = clampf_(clampf_(l * 1.45 + 13, 16, 30) * (mult if mult else 1.0), 11, 36) * 1.12
 	var ea: float = rand(-1, 1) * p.passErr; var ca = cos(ea); var sa = sin(ea)
 	ball.vx = (dx * ca - dz * sa) / l * sp; ball.vz = (dx * sa + dz * ca) / l * sp; ball.vy = 1.2; ball.passTo = m; ball.cross = false; ball.super = false
-	faceTo(p, dx, dz); p.kickPow = .55; sfx("pass"); lastKickPow = .5; ball.isShot = false; burst(ball.x, ball.y, ball.z, 0xffffff, 4, 3)
+	faceTo(p, dx, dz); p.kickPow = .55; sfx("pass"); lastKickPow = .5; ball.isShot = false;
 	setCtrl(p.team, m)
 func crossY() -> float:
 	var r = randf(); return 1.85 if r < .55 else (2.35 if r < .8 else 1.0)
@@ -329,7 +333,7 @@ func centro(p, m) -> void:
 	var dx: float = lx - ball.x; var dz: float = lz - ball.z; var l = hypot(dx, dz); var t = clampf_(l / 18, .7, 1.3)
 	var Y = crossY(); ball.vx = dx / t; ball.vz = dz / t; ball.vy = (Y - ball.y) / t + .5 * GRAV * t; ball.passTo = m; ball.cross = true; ball.super = false; m.crossSpot = {"x": lx, "z": lz}
 	p.kickPow = .7
-	faceTo(p, dx, dz); sfx("cross"); sfx("kick"); lastKickPow = .6; ball.isShot = false; burst(ball.x, ball.y, ball.z, 0xffffff, 6, 4); popText("¡Centro!", p.x, 2.4, p.z, "#bff")
+	faceTo(p, dx, dz); sfx("cross"); sfx("kick"); lastKickPow = .6; ball.isShot = false; popText("¡Centro!", p.x, 2.4, p.z, "#bff")
 	setCtrl(p.team, m)
 func centroSpot(p) -> void:
 	if qKick(p, "centroSpot", [p]): return
@@ -393,14 +397,14 @@ func shoot(p, power = 0.0, kind = null, aim = null) -> void:
 	ball.super = sup; ball.shotInfo = {"team": team, "dist": l, "press": press, "turned": _tf, "perfect": perfect, "sup": sup}; ball.passTo = null; ball.cross = false; faceTo(p, dx, dz); p.kickPow = 1.15 if sup else 1.0
 	if not kind and (sup or power >= .85): shotScar(ball.x, ball.z, dx, dz, sup); kickFx(ball.x, ball.z, dx, dz, sup, power)
 	if sup:
-		popText("¡SÚPER TIRO!", p.x, 2.6, p.z, "#ffcc33", 22); hitstop = .13; shakeAmt = 1.1; burst(ball.x, ball.y, ball.z, 0xffb000, 26, 10); ringFx(ball.x, ball.z, 3.2, 0xffb000, .35); psfx("superbalon"); sfx("super"); sfx("kickHard"); vib(60)
+		popText("¡SÚPER TIRO!", p.x, 2.6, p.z, "#ffcc33", 22); hitstop = .13; shakeAmt = 1.1; ringFx(ball.x, ball.z, 3.2, 0xffb000, .35); psfx("superbalon"); sfx("super"); sfx("kickHard"); vib(60)
 	elif perfect:
-		popText("¡PERFECTO!", p.x, 2.9, p.z, "#ffd23a", 28); hitstop = .07; shakeAmt = maxf(shakeAmt, .55); burst(ball.x, ball.y, ball.z, 0xffd23a, 20, 8); ringFx(ball.x, ball.z, 2.4, 0xffd23a, .3); sfx("perfect"); sfx("kickHard"); vib(40)
+		popText("¡PERFECTO!", p.x, 2.9, p.z, "#ffd23a", 28); hitstop = .07; shakeAmt = maxf(shakeAmt, .55); ringFx(ball.x, ball.z, 2.4, 0xffd23a, .3); sfx("perfect"); sfx("kickHard"); vib(40)
 	else:
 		if kind: popText(kind, p.x, 2.6, p.z, "#fff")
 		var pw: float = power if power else (.8 if kind else 0.0)
 		if pw >= .6:
-			hitstop = maxf(hitstop, .03 + pw * .025); shakeAmt = maxf(shakeAmt, .18 + pw * .3); burst(ball.x, ball.y, ball.z, 0xffffff, int(8 + pw * 10), 6 + pw * 3); ringFx(ball.x, ball.z, 1.2 + pw, 0xffffff, .22); sfx("kickHard")
+			hitstop = maxf(hitstop, .03 + pw * .025); shakeAmt = maxf(shakeAmt, .18 + pw * .3); ringFx(ball.x, ball.z, 1.2 + pw, 0xffffff, .22); sfx("kickHard")
 			if pw >= .85: vib(25)
 		else: sfx("kick")
 	lastKickPow = 1.2 if sup else (1.0 if perfect else (.9 if kind else float(power)))
@@ -609,7 +613,7 @@ func passAim(p, pw, dir) -> void:
 	var tx = clampf_(p.x + dir.x * dist, -L + 1, L - 1); var tz = clampf_(p.z + dir.z * dist, -HW + 1, HW - 1)
 	release(p); var dx: float = tx - ball.x; var dz: float = tz - ball.z; var l2 = hypot(dx, dz); if l2 == 0: l2 = 1
 	var sp = clampf_(l2 * 1.25 + 8, 11, 28) * 1.12
-	ball.vx = dx / l2 * sp; ball.vz = dz / l2 * sp; ball.vy = 1.0; ball.cross = false; ball.super = false; faceTo(p, dx, dz); p.kickPow = .55; sfx("pass"); lastKickPow = .5; ball.isShot = false; burst(ball.x, ball.y, ball.z, 0xffffff, 4, 3)
+	ball.vx = dx / l2 * sp; ball.vz = dz / l2 * sp; ball.vy = 1.0; ball.cross = false; ball.super = false; faceTo(p, dx, dz); p.kickPow = .55; sfx("pass"); lastKickPow = .5; ball.isShot = false;
 	var r = null if nada else nearestMateTo(p, tx, tz, 9)
 	ball.passTo = r
 	if r: setCtrl(p.team, r)
@@ -685,10 +689,11 @@ func _updateBall(dt: float) -> void:
 		ball.cv = null; var k = ball.gk
 		if gkSequence(k, dt): return
 		if ballToHands(k, "mid"):
-			k.hold -= dt
+			if not (or0(k.sueloT) > .12): k.hold -= dt   # el tiempo corre desde que está de pie
 			if k.hold <= 0: keeperDistribute(k)
 			return
-		ball.x = k.x + sin(k.face) * .55; ball.z = k.z + cos(k.face) * .55; ball.y = 1.05; ball.vx = 0.0; ball.vy = 0.0; ball.vz = 0.0; k.hold -= dt
+		ball.x = k.x + sin(k.face) * .55; ball.z = k.z + cos(k.face) * .55; ball.y = 1.05; ball.vx = 0.0; ball.vy = 0.0; ball.vz = 0.0
+		if not (or0(k.sueloT) > .12): k.hold -= dt
 		if k.hold <= 0: keeperDistribute(k)
 		return
 	if ball.owner: ballCarried(dt); return
@@ -710,8 +715,22 @@ func screened(k) -> bool:
 # portero: todo sale de sus estadísticas (reflejos, alcance, salida)
 func gkP(k) -> Dictionary:
 	var REF = kStat(k, "ref"); var ALC = kStat(k, "alc"); var SAL = kStat(k, "sal"); var dif: float = D.keep if k.team == 1 else 1.0
-	return {"REF": REF, "ALC": ALC, "SAL": SAL, "dif": dif, "react": (.30 - REF * .0019) / dif, "shuffle": (4.6 + ALC * .02) * dif, "diveV": (6.5 + ALC * .04) * dif, "diveMax": (1.45 + ALC * .009) * sqrt(dif),
-		"arm": .70 + ALC * .003, "top": 2.28 + ALC * .004, "diveTop": 2.2 + ALC * .006, "catchV": 24 + REF * .14, "body": .42}
+	return {"REF": REF, "ALC": ALC, "SAL": SAL, "dif": dif, "react": (.22 - REF * .0014) / dif, "shuffle": (4.6 + ALC * .02) * dif, "diveV": (6.5 + ALC * .04) * dif, "diveMax": (.45 + ALC * .009) * sqrt(dif),   # v383: lo que avanza el cuerpo; las manos llegan "mano" más allá
+		"arm": .70 + ALC * .003, "mano": 1.95 + ALC * .003, "top": 2.75 + ALC * .004, "diveTop": 2.55 + ALC * .006, "catchV": 36 + REF * .1, "superZ": GK_SUPER + ALC * .008, "body": .5}
+# v383: el balón y las manos se encuentran en un plano un poco delante del cuerpo; el dibujo lleva las manos a ese punto exacto
+const GK_UNA := 33.0   # v385: desde esta rapidez la para a una mano (el golpe le lleva el brazo)
+const GK_FR := .75
+const GK_SUPER := .7   # hasta qué distancia aguanta un súper tiro sin que se le doblen las manos (más ALC * .008)
+func gkFr(k) -> float: return k.frP if k.plan == "paso" and k.frP > 0 else GK_FR   # puño y manotazo: más adelante, con el brazo estirado
+func _gkHit(k, c, d: float) -> void: k.hitX = k.x + d * gkFr(k); k.hitY = c.y; k.hitZ = c.z; k.hitT = maxf(c.t, .001)
+# termina el lance en el piso (sin "noquearlo": así la caída y la levantada no se cortan)
+# v388: qué tan lejos le queda el balón decide el movimiento: paso (un paso y el brazo), corto (cae de cadera), vuelo (a la esquina); desde el piso: hinca (al cuerpo) o piso (se empuja y sale)
+const GK_CAE := {"paso": .42, "hinca": .60, "corto": 1.02, "piso": 1.0, "vuelo": 1.18}   # cuánto tarda en volver a estar listo si no la atrapó
+const GK_SUELO := {"paso": .55, "hinca": .80, "corto": 1.45, "piso": 1.4, "vuelo": 1.55}   # y si la atrapó, cuánto antes de poder sacar
+func gkLance(an: float, suelo: bool) -> String:
+	if suelo: return "hinca" if an <= .8 else "piso"
+	return "paso" if an <= 1.45 else ("corto" if an <= 2.2 else "vuelo")
+func _gkCae(k, empuja: float) -> void: k.downE = 0.0; k.suelo = 0; k.down = maxf(or0(k.down), GK_CAE.get(k.lance, 1.18)); k.vx = -dirOf(k.team) * empuja; k.vz = 0.0
 # dónde y cuándo cruza el balón el plano x=px (considera un bote)
 func crossAt(px: float):
 	var vx: float = ball.vx
@@ -757,7 +776,7 @@ func updateKeeper(k, dt: float) -> void:
 	for f in ["dive", "smother", "highT", "blockT", "saveT", "backT", "prepT", "swipeT"]:
 		if k.get(f) > 0: k.set(f, k.get(f) - dt)
 	k.swipeCD = or0(k.swipeCD) - dt
-	if k.setPos and k.vx == 0 and k.vz == 0: k.face = atan2(ball.x - k.x, ball.z - k.z)
+	if k.setPos and k.vx == 0 and k.vz == 0 and ball.gk != k and not (k.clearT > 0) and not (k.tapT > 0): k.face = atan2(ball.x - k.x, ball.z - k.z)
 	if k.frozen > 0 or k.rooted > 0:
 		if k.frozen > 0: k.frozen -= dt
 		if k.rooted > 0: k.rooted -= dt
@@ -766,27 +785,53 @@ func updateKeeper(k, dt: float) -> void:
 		return
 	if k.stun > 0: k.stun -= dt; k.vx *= .9; k.vz *= .9; movePlayer(k, dt); k.clearT = 0; k.clearing = false; return
 	if k.clearT > 0:
-		k.clearT -= dt; k.vx *= .8; k.vz *= .8; movePlayer(k, dt)
+		k.clearT -= dt; var ca: float = k.clearA; var tc := maxf(k.clearT, .04)   # v386: se planta detrás del balón, volteado a donde lo va a mandar
+		var qx: float = ball.x + ball.vx * k.clearT - sin(ca) * 1.0 + cos(ca) * -.12; var qz: float = ball.z + ball.vz * k.clearT - cos(ca) * 1.0 - sin(ca) * -.12
+		k.vx = clampf_((qx - k.x) / tc, -8.5, 8.5); k.vz = clampf_((qz - k.z) / tc, -8.5, 8.5); movePlayer(k, dt); k.face = rotate_toward(k.face, ca, dt * 15.0)
+		k.hitX = ball.x + ball.vx * k.clearT; k.hitY = maxf(BR, ball.y); k.hitZ = ball.z + ball.vz * k.clearT; k.hitT = maxf(k.clearT, 0.0)
 		if k.clearT <= 0:
-			k.clearing = false
-			if not ball.owner and not ball.gk and d2(k, ball) < 2.6 and ball.y < 1.6: gkClear(k)
+			k.clearing = false; k.vx = 0.0; k.vz = 0.0
+			if not ball.owner and not ball.gk and d2(k, ball) < 2.2 and ball.y < 1.6: gkClear(k)
 		return
-	if ball.gk == k: k.vx = 0.0; k.vz = 0.0; k.face = PI / 2 if d > 0 else -PI / 2; k.down = 0; return
+	if ball.gk == k:   # v383: el lance sigue de largo al atrapar y voltea poco a poco (antes frenaba y giraba de golpe)
+		k.down = 0; k.hitT = 0; k.prisaT = 0.0; k.sueloT = maxf(0, or0(k.sueloT) - dt)
+		if k.distrib or k.sueloT > .12:   # v383: el lance sigue de largo al atrapar; al sacar se planta
+			k.vx *= .84; k.vz *= .84
+			if absf(k.vx) + absf(k.vz) > .05: movePlayer(k, dt)
+		else: gkManeja(k, dt)
+		return
 	var hs = hypot(ball.vx, ball.vz); var free: bool = not ball.owner and not ball.gk
 	if free and gkTrajChanged(k):
 		k.alert = false; k.plan = null; k._prepd = 0
 		if not (k.down > 0): ball.tried[k.team] = false
 	elif not free: k._th = null
+	if k.tapT > 0: _gkTapando(k, dt); return
+	k.tapCD = or0(k.tapCD) - dt
+	if k.down > 0 and free:   # v386: tirado también juega: si rematan otra vez se vuelve a lanzar desde el piso, y si quedó suelta cerca se avienta a taparla
+		k.downE = or0(k.downE) + dt
+		if k.downE > (.22 if str(k.lance) in ["paso", "hinca"] else .40):
+			var c1 = crossAt(gx); var c2 = crossAt(k.x + d * GK_FR)
+			if ball.vx * -d > 6 and c1 and c2 and c1.t < 1.3 and absf(c1.z) < GW + .2 and c1.y < GH and c2.t > .10 and (c2.t < .42 or k.down < .1): k.down = 0; k.suelo = 0 if str(k.lance) == "paso" else 1; k.alert = true; k.reactT = .03; k.plan = null; k._prepd = 0; ball.tried[k.team] = false
+			elif hs < 13 and absf(ball.x - gx) < 9 and absf(ball.z) < GW + 4.5 and ball.y < 1.3 and d2(k, ball) < 4.4:
+				var o1 = nearestOpp(SObj.new({"x": ball.x, "z": ball.z, "team": k.team}))
+				if o1 and hypot(o1.x - ball.x, o1.z - ball.z) < 8.0: k.suelo = 1; _gkTapa(k); return
 	if k.down > 0:
 		k.down -= dt; k.vx *= .8; k.vz *= .8; movePlayer(k, dt)
+		k.prisaT = .9
+		if k.down < .26 and absf(ball.x - gx) < 20 and not (free and ball.vx * -d > 6): k.down = 0; return   # v388: hay peligro: sale corriendo a tapar su ángulo en cuanto tiene los pies puestos
 		if free and ball.vx * -d > 2:
 			var front: float = (ball.x - k.x) * d
 			if front < .6 and front > -1.3 and not ball.tried[k.team]: ball.tried[k.team] = true; resolveSave(k, G_)
 		if absf(ball.x - gx) > 9: ball.tried[k.team] = false
 		return
+	if free and ball.vx * -d > 2 and not ball.tried[k.team]:   # v383: se resuelve justo cuando el balón llega al plano de las manos
+		var fr: float = (ball.x - k.x) * d
+		if fr + ball.vx * d * dt < gkFr(k) and fr > -1.3:
+			ball.tried[k.team] = true; resolveSave(k, G_); k.hitT = 0
+			if ball.gk == k: return
 	var pred = null
-	if free and ball.vx * -d > 3:
-		var atLine = crossAt(gx); var atK = crossAt(k.x)
+	if free and ball.vx * -d > 3 and not ball.tried[k.team]:
+		var atLine = crossAt(gx); var atK = crossAt(k.x + d * gkFr(k))
 		if atLine and atK and atLine.t < 2.4 and absf(atLine.z) < GW + 1.2 and atLine.y < GH + 1.2: pred = {"line": atLine, "k": atK}
 	if pred:
 		if not k.alert:
@@ -806,21 +851,25 @@ func updateKeeper(k, dt: float) -> void:
 				if not (k.highT > 0) and pred.line.t < .4 and absf(k.x - gx) < 1.6: k.highT = .5; k.diveH = pred.line.y
 			else:
 				var need: float = pred.k.z - k.z; var an = absf(need)
-				if not k.plan or k.plan == "atras":
-					if an <= G_.arm * .75: k.plan = "paso"
+				var dm: float = G_.diveMax * (.75 if k.suelo else 1.0) + (1.1 if k.qteRes == "ok" else 0.0); var meta := minf(dm, maxf(0, an - 1.6)); var dv: float = G_.diveV * (1.5 if k.qteRes == "ok" else 1.0)
+				if not k.suelo and (not k.plan or k.plan == "atras") and an > G_.arm * .75 and pred.k.t > maxf(.36, meta / dv + .05):   # v383: si hay tiempo se acomoda con pasos de lado y se lanza hasta el momento justo
+					k.vz = sgn(need) * minf(G_.shuffle, an * 8); movePlayer(k, dt)
+				elif not k.plan or k.plan == "atras":
+					if not k.suelo and an <= (.30 if pred.k.y >= .9 and pred.k.y < 1.75 else -1.0): k.plan = "paso"   # v388: de pie solo si va derechito al pecho o a la cabeza; rasa siempre baja la rodilla
 					else:
-						k.plan = "estirada"; k.dive = .6; k.diveArrive = pred.k.t; var sn = sgn(need); k.diveDir = sn if sn else 1.0; k.diveH = pred.k.y
-						k.diveGoal = minf(G_.diveMax, maxf(0, an - G_.arm * .55)); k.diveDone = 0.0
+						k.plan = "estirada"; k.lance = gkLance(an, k.suelo == 1); k.dive = pred.k.t + .4; k.diveArrive = pred.k.t; var sn = sgn(need); k.diveDir = sn if sn else 1.0; k.diveH = pred.k.y
+						k.diveGoal = meta; k.diveDone = 0.0; k.needT = an
+				_gkHit(k, pred.k, d)
 				if k.plan == "paso":
-					var st = minf(an, G_.shuffle * dt); k.z += sgn(need) * st
+					k.vz = sgn(need) * minf(G_.shuffle, an * 10); movePlayer(k, dt)
 					if not k._prepd:
 						var bs = Vector3(ball.vx, ball.vy, ball.vz).length()
-						k._prepd = 1; k.prepT = pred.k.t; k.prepY = pred.k.y; k.prepZ = need; k.prepSlap = bs >= G_.catchV; k.prepKind = gkKind(pred.k.y, bs, G_)
+						k._prepd = 1; k.prepT = pred.k.t; k.prepY = pred.k.y; k.prepZ = need; k.prepSlap = bs >= G_.catchV; k.prepKind = gkKind(pred.k.y, bs, G_); k.frP = 1.5 if k.prepKind == "puno" else (1.1 if k.prepKind == "slap" else GK_FR)
 				elif k.plan == "estirada" and k.diveDone < k.diveGoal:
-					var st2 = minf(k.diveGoal - k.diveDone, G_.diveV * dt); k.z += k.diveDir * st2; k.diveDone += st2
+					var st2 = minf(k.diveGoal - k.diveDone, dv * dt); k.z += k.diveDir * st2; k.diveDone += st2
 				k.z = clampf_(k.z, -GW - 1.4, GW + 1.4)
 	else:
-		if k.plan != "estirada" or not (k.dive > 0): k.alert = false; k.plan = null
+		if k.plan != "estirada" or not (k.dive > 0): k.alert = false; k.plan = null; k.suelo = 0
 		k._prepd = 0
 		var c0 = ball.owner
 		k.setPos = (c0 and c0.team != k.team and absf(c0.x - gx) < 24) or (free and ball.vx * -d > 2 and absf(ball.x - gx) < 20)
@@ -830,8 +879,8 @@ func updateKeeper(k, dt: float) -> void:
 		var l2 = hypot(u2x, u2z); if l2 == 0: l2 = 1
 		var vx = u1x / l1 + u2x / l2; var vz = u1z / l1 + u2z / l2; var vl = hypot(vx, vz); if vl == 0: vl = 1
 		vx /= vl; vz /= vl
-		var out = clampf_(.7 + (26 - dist) * .055, .6, 1.5 + G_.SAL * .012)
-		if dist < 6: out = minf(out, maxf(.5, dist * .45))
+		var out = clampf_(1.2 + (dist - 6) * .16, 1.2, 2.6 + G_.SAL * .012)   # v383: espera adelantado (antes casi pegado a la línea)
+		if dist < 6: out = minf(out, maxf(.6, dist * .3))
 		var tx = 0.0; var tz = 0.0
 		# v306: se para sobre un arco frente a su portería (no en una línea recta): punto de la bisectriz a distancia "out" del centro del arco
 		var ax: float = bx - gx; var az: float = bz; var B: float = ax * vx + az * vz; var C: float = ax * ax + az * az - out * out; var disc: float = B * B - C
@@ -847,8 +896,8 @@ func updateKeeper(k, dt: float) -> void:
 			var o = nearestOpp(SObj.new({"x": ball.x, "z": ball.z, "team": k.team})); var od: float = hypot(o.x - ball.x, o.z - ball.z) if o else 99.0
 			var inA: bool = absf(ball.x - gx) < 8 and absf(ball.z) < GW + 4
 			if od > d2(k, ball) - (3.2 if inA else 1.5):
-				tx = ball.x + ball.vx * .25; tz = ball.z + ball.vz * .25; k.claim = true; k.clearing = inA and od < 3.6
-				if k.clearing and d2(k, ball) < 1.75 and not (k.clearT > 0): k.clearT = .3; k.vx *= .5; k.vz *= .5
+				tx = ball.x + ball.vx * .25; tz = ball.z + ball.vz * .25; k.claim = true
+				if inA and _gkSuelto(k, od): return
 		var c = ball.owner; k.rushCD = or0(k.rushCD) - dt
 		# manotazo: el rival tiene el balón pegado en el área chica y no tira
 		if c and c.team != k.team and absf(c.x - gx) < 5.5 and absf(c.z) < GW + 1.5 and d2(k, c) < 1.45 and not (k.dive > 0): k._closeT = or0(k._closeT) + dt
@@ -870,7 +919,8 @@ func updateKeeper(k, dt: float) -> void:
 					else:
 						k.stun = .7; k.dive = .55; var s2 = sgn(c.z - k.z); k.diveDir = s2 if s2 else 1.0; c.protect = maxf(or0(c.protect), .4); popText("¡Lo esquivó!", c.x, 2.6, c.z, "#bff", 18)
 		else: k.rushing = false
-		var sp: float = (4.5 + G_.SAL * .025) * G_.dif * (1.45 if k.rushing or k.claim else (.8 if k.setPos else 1.0))
+		k.prisaT = maxf(0, or0(k.prisaT) - dt)
+		var sp: float = (4.5 + G_.SAL * .025) * G_.dif * (1.45 if k.rushing or k.claim else ((1.6 if (k.x - gx) * d > 3.5 else 1.25) if k.prisaT > 0 else (.8 if k.setPos else 1.0)))
 		var dx2 = tx - k.x; var dz2 = tz - k.z; var ll = hypot(dx2, dz2)
 		if winding and not k.rushing and ll < .6: sp = 0
 		if k.rushing and d2(k, ball) < 2.4 and or0(k.smother) <= 0:
@@ -884,14 +934,12 @@ func updateKeeper(k, dt: float) -> void:
 		while df < -PI: df += PI * 2
 		k.face += df * minf(1, dt * 10)
 	if k.pcd <= 0 and free and not pred and not k.clearing and not (k.clearT > 0) and d2(k, ball) < 1.15 and ball.y < 1.9 and hs < 14 and not ball.super: catchBall(k); return
-	if free and ball.vx * -d > 2:
-		var front2: float = (ball.x - k.x) * d
-		if front2 < .6 and front2 > -1.3 and not ball.tried[k.team]: ball.tried[k.team] = true; resolveSave(k, G_)
 	if absf(ball.x - gx) > 9: ball.tried[k.team] = false
 func gkKind(y: float, s: float, G_: Dictionary) -> String:
-	if y < .55: return "recoge" if s < 11 else "pie"
-	if y < 1.7: return "puno"
-	return "alta" if (s < G_.catchV and y < 2.45) else "slap"
+	var c: bool = s < G_.catchV and not ball.super   # v383: los tiros normales los atrapa; puño, pie o manotazo solo en los fuertes
+	if y < .6: return "recoge" if c else "pie"
+	if y < 1.9: return "pecho" if c else "puno"
+	return "alta" if c else "slap"
 const GK_REB := {"puno": {"e": .32, "push": 7.0, "up": .45, "lat": .25, "fw": 1.0}, "pie": {"e": .22, "push": 2.2, "up": .12, "lat": .7, "fw": 1.0}, "slap": {"e": .3, "push": 4.5, "up": 1.1, "lat": .35, "fw": .45},
 	"desvio": {"e": .38, "push": 3.2, "up": .3, "lat": 1.0, "fw": .35}, "punta": {"e": .3, "push": 2.5, "up": .25, "lat": 1.1, "fw": .2}, "cuerpo": {"e": .28, "push": 1.8, "up": .2, "lat": .35, "fw": 1.0}, "travesano": {"e": .3, "push": 4.5, "up": 1.4, "lat": .2, "fw": .15}, "rechazo": {"e": .18, "push": 1.0, "up": .3, "lat": .3, "fw": 1.0}}
 func gkRebound(k, kind: String, cz = null) -> void:
@@ -911,15 +959,22 @@ func gkRebound(k, kind: String, cz = null) -> void:
 func resolveSave(k, G_: Dictionary) -> void:
 	var d = dirOf(k.team); var gx = -d * L
 	var line = crossAt(gx)
-	if line and (absf(line.z) > GW + .25 or line.y > GH + .2): return
-	var cx = crossAt(k.x); var cz: float = cx.z if cx and cx.t < .12 else ball.z; var cy: float = cx.y if cx and cx.t < .12 else ball.y
+	if line and (absf(line.z) > GW + .25 or line.y > GH + .2):
+		if k.plan == "estirada" or k.dive > 0: _gkCae(k, 0.0)
+		return
+	var px: float = k.x + d * gkFr(k); var cx = crossAt(px); var cz: float = cx.z if cx and cx.t < .12 else ball.z; var cy: float = cx.y if cx and cx.t < .12 else ball.y
+	var toca := func():   # v383: el balón queda justo en el punto donde están las manos
+		ball.x = px; ball.y = maxf(BR, cy); ball.z = cz; k.hitX = px; k.hitY = ball.y; k.hitZ = cz; k.hitV = Vector3(ball.vx, ball.vy, ball.vz).length(); hitstop = maxf(hitstop, .09 if k.hitV >= GK_UNA else .05); shakeAmt = maxf(shakeAmt, .35 if k.hitV >= GK_UNA else 0.0)
 	var dz = absf(cz - k.z); var y = cy; var s = Vector3(ball.vx, ball.vy, ball.vz).length()
 	var diving: bool = k.plan == "estirada" or k.dive > 0; var down: bool = k.down > 0
+	var una := func() -> bool:   # súper tiro parado en seco con una mano y se la queda
+		if not diving or down or y < .9 or shield[k.team] > 0: return false
+		toca.call(); k.saveKind = "una"; k.saveT = .8; fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.4); ball.super = false; ball.lastTeam = k.team; catchBall(k); popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); bigSave(); return true
 	var lat = 0.0; var body = false
 	if down: lat = .55; body = dz < .55 and y < .7
 	else:
 		var top: float = G_.diveTop if diving else (G_.top + .25 if k.highT > 0 else G_.top)
-		lat = G_.arm + (.12 if diving else 0.0)
+		lat = G_.mano if diving else G_.arm
 		if y > top: lat -= (y - top) * 2.5
 		if y > 1.9 and not diving: lat -= (y - 1.9) * .4
 		if y < .45 and not diving and dz > .7: lat -= .25
@@ -928,51 +983,67 @@ func resolveSave(k, G_: Dictionary) -> void:
 	if shield[k.team] > 0:
 		lat = 99; body = true
 		if not (k._shs > Time.get_ticks_msec()): k._shs = Time.get_ticks_msec() + 700; psfx("escudo_bloquea"); vx("shield_hit", [k.team, ball.z, maxf(.4, ball.y)])
-	var margin = lat - dz + (randf() + randf() - 1) * .07
+	var margin = lat - dz   # v383: sin suerte: si la mano llega, la ataja
 	var out = sgn(ball.z); if out == 0: out = -1.0 if randf() < .5 else 1.0
 	var sz = sgn(ball.z - k.z); var sz1 = sz if sz else 1.0
 	var settle = func():
-		if diving and not down: k.down = maxf(or0(k.down), .75 - G_.SAL * .004)
+		if diving and not down: _gkCae(k, 0.0)
 	if ball.super and (k.qteRes == "ok" or k.qteRes == "half") and shield[k.team] <= 0:
 		var r = k.qteRes; k.qteRes = null
 		if r == "ok" and margin > -2.5:
-			k.dive = .55; k.diveDir = sz1; ball.vx = -ball.vx * .25; ball.vz = sz1 * rand(6, 10); ball.vy = rand(3, 6); ball.super = false; ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; k.saveKind = "desvio"; k.saveT = .7
-			popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); burst(ball.x, ball.y, ball.z, 0xffcc33, 24, 8); sfx("catch"); bigSave(); return
+			if una.call(): return
+			toca.call()
+			if not diving and not down and dz > .7: k.dive = .55; k.diveDir = sz1
+			if diving or k.dive > 0: _gkCae(k, 3.0)
+			ball.vx = -ball.vx * .25; ball.vz = sz1 * rand(6, 10); ball.vy = rand(3, 6); ball.super = false; ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; k.saveKind = "desvio"; k.saveT = .7
+			fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.4); popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); sfx("catch"); bigSave(); return
 		if r == "half" and margin > -1.2:
-			if not diving and not down: k.dive = .55; k.diveDir = sz if sz else out; k.diveH = y
+			if not diving and not down and dz > .7: k.dive = .55; k.diveDir = sz if sz else out; k.diveH = y
+			toca.call()
+			if diving or k.dive > 0: _gkCae(k, 3.0)
+			else: k.vx = -d * 5.0
 			ball.vx = -ball.vx * rand(.15, .25); ball.vz = out * rand(5, 9); ball.vy = rand(2, 5); ball.super = false
-			ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; k.saveKind = "desvio"; k.saveT = .7; popText("¡La desvió!", k.x, 2.7, k.z, "#fff", 20); burst(ball.x, ball.y, ball.z, 0xffffff, 16, 6); sfx("punch"); bigSave(); return
+			ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; k.saveKind = "desvio"; k.saveT = .7; fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.4); popText("¡La desvió!", k.x, 2.7, k.z, "#fff", 20); sfx("punch"); bigSave(); return
 	if not body and margin < 0:
 		if margin > -.3: popText("¡Por poquito!", k.x, 2.6, k.z, "#ffd6a0")
 		k.saveKind = "fallo"; k.saveT = .7; k.saveY = y; k.saveZ = cz - k.z
 		if not diving and not down and not (k.stun > 0) and not (k.frozen > 0) and not (k.rooted > 0):
-			k.dive = .6; var s4 = sgn(cz - k.z); k.diveDir = s4 if s4 else out; k.diveH = y; k.pcd = maxf(or0(k.pcd), 1); k.down = maxf(or0(k.down), .6)
+			k.dive = .6; var s4 = sgn(cz - k.z); k.diveDir = s4 if s4 else out; k.diveH = y; k.pcd = maxf(or0(k.pcd), 1); k.hitX = px; k.hitY = maxf(BR, y); k.hitZ = cz; _gkCae(k, 0.0)
 		settle.call(); return
 	if ball.super and k.qteRes == "ok":
-		k.qteRes = null; k.dive = .55; k.diveDir = sz1; ball.vx = -ball.vx * .25; ball.vz = sz1 * rand(6, 10); ball.vy = rand(3, 6); ball.super = false; ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6
-		popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); burst(ball.x, ball.y, ball.z, 0xffcc33, 24, 8); sfx("catch"); bigSave(); return
+		k.qteRes = null; toca.call()
+		if diving: _gkCae(k, 3.0)
+		k.saveKind = "desvio"; k.saveT = .7
+		ball.vx = -ball.vx * .25; ball.vz = sz1 * rand(6, 10); ball.vy = rand(3, 6); ball.super = false; ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6
+		fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.4); popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); sfx("catch"); bigSave(); return
 	if ball.super and shield[k.team] <= 0:
-		if not body and margin < .4: knock(k, -d * .3, sz1, 6, .9); popText("¡Lo atravesó!", k.x, 2.7, k.z, "#ffcc33"); ball.vx *= .9; return
-		knock(k, -d * .5, out, 5, .55); ball.vx = -ball.vx * rand(.2, .3); ball.vz = out * rand(5, 9); ball.vy = rand(3, 6); ball.super = false
+		toca.call()   # v383: ya no lo "noquea" (eso le cortaba la animación): lo empuja y cae completo
+		if diving or down: _gkCae(k, 5.0)
+		else: k.vx = -d * 6.0
+		if not body and (margin < 0 or (diving and or0(k.needT) > G_.superZ)):
+			k.saveKind = "vencido"; k.saveT = .7; popText("¡Lo atravesó!", k.x, 2.7, k.z, "#ffcc33"); fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.2); ball.vx *= .85; return
+		if or0(k.needT) <= G_.superZ * .85 and una.call(): return
+		ball.vx = -ball.vx * rand(.2, .3); ball.vz = out * rand(5, 9); ball.vy = rand(3, 6); ball.super = false
 		ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; k.saveKind = "desvio"; k.saveT = .7
-		popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); burst(ball.x, ball.y, ball.z, 0xffcc33, 24, 8); sfx("catch"); sfx("hit"); bigSave(); return
+		fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.4); popText("¡ATAJADÓN!", k.x, 2.8, k.z, "#ffcc33", 26); sfx("catch"); sfx("hit"); bigSave(); return
 	var big: bool = margin < .25 or s > 27
 	if not diving and not down:
 		var pk: String = k.prepKind if (k._prepd and k.prepKind) else gkKind(y, s, G_)
 		if pk == "puno" or pk == "pie" or pk == "slap":
+			toca.call()
 			gkRebound(k, pk, cz); k.saveKind = pk; k.saveT = .7; k.saveY = y; k.saveZ = cz - k.z; k.blockT = maxf(or0(k.blockT), .45); k.catchY = y
 			popText("¡De puño!" if pk == "puno" else ("¡Con el pie!" if pk == "pie" else "¡Manotazo!"), k.x, 2.7, k.z, "#fff", 20 if big else 17)
 			ball.lastTeam = k.team; ball.super = false; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; sfx("catch" if pk == "pie" else "punch")
 			fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.2 if big else 2.0)
 			if big: bigSave()
 			return
-	if s < G_.catchV + (5 if body else 0) and y < 2.45 and not down and (body or margin > .3):
-		if shield[k.team] <= 0 and s > 18 and randf() < maxf(0, (68 - G_.REF) / 100) * .25:
-			gkRebound(k, "rechazo", cz); ball.lastTeam = k.team; k.saveKind = "rechazo"; k.saveT = .6; popText("¡Se le escapó!", k.x, 2.6, k.z, "#ff9aa4"); sfx("bounce"); ball.tried[k.team] = true; return
+	if s < G_.catchV + (5 if body else 0) and not down:   # v383: si llega, la abraza
+		toca.call(); fb("impacto", Vector3(ball.x, ball.y, ball.z), 2.2 if big else (1.5 if s > 22.0 else 1.0))
 		k.saveKind = "alta" if y > 1.65 else ("baja" if y < .75 else ("pecho" if dz < .6 else "lado")); k.saveT = .8
 		catchBall(k); popText("¡ATAJADÓN!" if big else ("¡Atajada!" if randf() < .5 else "¡A las manos!"), k.x, 2.7, k.z, "#fff", 22 if big else 16)
 		if big: bigSave()
 		return
+	toca.call()
 	if y > GH - .7 and margin < .3: gkRebound(k, "travesano", cz); k.saveKind = "travesano"; popText("¡Por arriba del travesaño!", k.x, 2.8, k.z, "#fff", 18)
 	elif y < .5 and not diving and dz < .9: gkRebound(k, "pie", cz); k.saveKind = "pie"; popText("¡Con el pie!", k.x, 2.6, k.z, "#fff", 17)
 	elif down or (body and not diving): gkRebound(k, "cuerpo", cz); k.saveKind = "cuerpo"; popText("¡Achique!" if k.smother > 0 else "¡Con el cuerpo!", k.x, 2.6, k.z, "#fff", 18)
@@ -983,19 +1054,113 @@ func resolveSave(k, G_: Dictionary) -> void:
 	ball.lastTeam = k.team; ball.super = false; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .6; settle.call()
 	sfx("punch" if k.saveKind == "travesano" or k.saveKind == "punta" or k.saveKind == "desvio" else "catch"); fb("impacto", Vector3(ball.x, ball.y, ball.z), 3.2 if big else 2.0)
 	if big: bigSave()
+# v386: hacia dónde despejar: el hueco más libre de rivales, hacia afuera y si se puede donde hay un compañero
+func _gkRumbo(k) -> float:
+	var d = dirOf(k.team); var f0: float = PI / 2 if d > 0 else -PI / 2; var best := f0; var bs := -1e9
+	for i in range(-5, 6):
+		var a := f0 + i * .22; var dx := sin(a); var dz := cos(a); var sc := 0.0; var libre := 1.2
+		for o in players:
+			if o.gk: continue
+			var ox: float = o.x - ball.x; var oz: float = o.z - ball.z; var l := hypot(ox, oz)
+			if l > 18 or l < .1: continue
+			var an := absf(wrapf(atan2(ox, oz) - a, -PI, PI))
+			if o.team != k.team: libre = minf(libre, an + l * .02)
+			elif an < .35: sc += .35
+		sc += libre * 1.6 - absf(i) * .06 + (.25 if dz * ball.z > 0 else 0.0) - absf(wrapf(a - k.face, -PI, PI)) * .18
+		if sc > bs: bs = sc; best = a
+	return best
+# balón suelto en su área: si el rival ya casi llega y lo tiene de frente, lo despeja; si no, se avienta y lo tapa
+func _gkSuelto(k, od: float) -> bool:
+	if ball.y > 1.25 or k.tapCD > 0 or k.clearT > 0 or k.tapT > 0: return false
+	var dist: float = d2(k, ball); var A := _gkRumbo(k); var chueco := absf(wrapf(atan2(ball.x - k.x, ball.z - k.z) - A, -PI, PI))
+	if od < 2.8 and dist < 2.4 and chueco < 1.65: k.clearT = .38; k.clearA = A; k.clearing = true; k.tapCD = .8; return true
+	if od < 5.0 and dist < 4.2 and dist > .7: _gkTapa(k); return true
+	return false
+func _gkTapa(k) -> void:
+	var tt := clampf_((d2(k, ball) - 1.3) / 8.5, .24, .5); k.tapT = tt; k.tapCD = 1.4; k.dive = tt + .35; k.plan = "tapa"; k.down = 0; k.hitX = ball.x + ball.vx * tt; k.hitY = BR; k.hitZ = ball.z + ball.vz * tt; k.hitT = tt; k.clearing = false; k.alert = false
+func _gkTapando(k, dt: float) -> void:
+	k.tapT -= dt; var px: float = ball.x + ball.vx * maxf(k.tapT, 0.0) * .9; var pz: float = ball.z + ball.vz * maxf(k.tapT, 0.0) * .9; var dx: float = px - k.x; var dz: float = pz - k.z; var l := maxf(hypot(dx, dz), .01)
+	if k.tapT > .06: k.face = atan2(dx, dz)
+	k.hitX = px; k.hitY = maxf(BR, minf(ball.y, .8)); k.hitZ = pz; k.hitT = maxf(k.tapT, 0.0); var v := clampf_((l - 1.25) / maxf(k.tapT, .04), 0.0, 10.0); k.vx = dx / l * v; k.vz = dz / l * v; movePlayer(k, dt)
+	if k.tapT > 0: return
+	k.vx = 0.0; k.vz = 0.0; k.tapT = 0; k.saveT = .8; var o = ball.owner
+	if not ball.gk and d2(k, ball) < 2.3 and ball.y < 1.4 and (not o or o.team != k.team) and not (o and o.star > 0):
+		if o: release(o); o.kickT = 0
+		k.saveKind = "tapa"; ball.super = false; ball.lastTeam = k.team; k.hitX = ball.x; k.hitY = maxf(BR, ball.y); k.hitZ = ball.z; hitstop = maxf(hitstop, .05); catchBall(k); popText("¡La tapó!", k.x, 2.6, k.z, "#fff", 18)
+	else: k.saveKind = "fallo"; k.down = 1.1; k.downE = 0.0
+	k.plan = null; k.suelo = 0
 func gkClear(k) -> void:
-	var d = dirOf(k.team); var o = nearestOpp(SObj.new({"x": ball.x, "z": ball.z, "team": k.team}))
-	var so = (sgn(ball.z - o.z) if sgn(ball.z - o.z) else 1.0) if o else (-1.0 if randf() < .5 else 1.0)
-	var a = rand(.15, .55) * so; var sp = rand(20, 24)
-	ball.vx = d * cos(a) * sp; ball.vz = sin(a) * sp; ball.vy = rand(7.5, 9.5); ball.y = maxf(ball.y, .5); ball.owner = null; ball.gk = null; ball.passTo = null; ball.cross = false; ball.super = false
+	var ca: float = k.clearA; var sp = rand(20, 24)
+	ball.vx = sin(ca) * sp; ball.vz = cos(ca) * sp; ball.vy = rand(7.0, 9.0); ball.y = maxf(ball.y, .5); ball.owner = null; ball.gk = null; ball.passTo = null; ball.cross = false; ball.super = false; k.hitX = ball.x; k.hitY = ball.y; k.hitZ = ball.z; hitstop = maxf(hitstop, .05)
 	ball.lastTeam = k.team; ball.tried = [false, false]; ball.tried[k.team] = true; k.pcd = .8; k.saveKind = "despeje"; k.saveT = .5; popText("¡Despeje!", k.x, 2.7, k.z, "#fff", 18); sfx("kick")
 	fb("impacto", Vector3(ball.x, ball.y, ball.z), 2.2)
+# v389: con el balón en las manos el portero camina o trota dentro de su área: lo lleva la palanca (o la CPU, a donde tenga mejor saque)
+const GK_AREA := Vector2(8.3, 7.9)   # hasta la línea del área grande, sin pisarla
+const GK_PASEO := 6.0   # segundos que puede traerla antes de sacar solo
+func gkManejando(t) -> bool: return ball.gk != null and ball.gk.team == t and humanTeam(t)
+func gkManeja(k, dt: float) -> void:
+	var d: float = dirOf(k.team); var gx: float = -d * L; var q := Vector2.ZERO
+	if humanTeam(k.team):
+		var J := joyFor(k.team); var m := minf(1.0, hypot(J.x, J.y))
+		if m > .2: q = Vector2(-J.y, J.x).normalized() * lerpf(1.8, 4.9, smoothstep(.2, .95, m))
+	else:
+		if not (k.paseo is Vector2):
+			var tg = gkTargets(k, null); var o = nearestOpp(k); var z0: float = clampf_((tg.z if tg else 0.0) * .55, -6.0, 6.0)
+			if o and hypot(o.x - k.x, o.z - z0) < 6.0: z0 = clampf_(k.z - sgn(o.z - k.z) * 3.5, -6.0, 6.0)
+			k.paseo = Vector2(gx + d * rand(4.5, 7.0), z0)
+		var e: Vector2 = k.paseo - Vector2(k.x, k.z); q = e.normalized() * minf(4.4, e.length() * 3.0) if e.length() > .25 else Vector2.ZERO
+	# en la orilla del área frena y se desliza por la línea, no se atora
+	var ade: float = (k.x - gx) * d; var vade: float = q.x * d
+	if vade > 0: vade *= clampf_((GK_AREA.x - ade) / .7, 0, 1)
+	elif vade < 0: vade *= clampf_((ade - 1.0) / .7, 0, 1)
+	if ade > GK_AREA.x + .3: vade = -3.0   # la atrapó afuera: se regresa a su área
+	q.x = vade * d
+	if q.y * k.z > 0: q.y *= clampf_((GK_AREA.y - absf(k.z)) / .7, 0, 1)
+	var v := Vector2(k.vx, k.vz).move_toward(q, dt * (15.0 if q.length() > .1 else 19.0)); k.vx = v.x; k.vz = v.y; movePlayer(k, dt)
+	if v.length() > .7: k.face = rotate_toward(k.face, atan2(v.x, v.y), dt * 9.0)
+	else:
+		k.miraT = or0(k.miraT) - dt
+		if k.miraT <= 0: k.miraT = .35; k.target = gkTargets(k, null)
+		var tm = k.target; _gkVoltea(k, atan2(tm.x - k.x, tm.z - k.z) if tm else (PI / 2 if d > 0 else -PI / 2), dt * 5.0, 1.2)
+# por abajo si el camino está limpio y queda cerca; por arriba si hay un rival enmedio o está lejos
+func gkLibre(k):   # el compañero que mejor le queda: primero al que le puede llegar por abajo
+	var best = null; var bs := -1e9
+	for m in fieldOf(k.team):
+		if m.stun > 0: continue
+		var o = nearestOpp(m); var sc: float = (-4.0 if d2(k, m) < 5.0 else 0.0) + minf(7.0, d2(m, o) if o else 7.0) - d2(k, m) * .10 + (3.0 if gkComo(k, m) == "corto" else 0.0)
+		if sc > bs: bs = sc; best = m
+	return best
+func gkComo(k, tg) -> String:
+	if not tg: return "mano"
+	var a := Vector2(k.x, k.z); var b := Vector2(tg.x, tg.z); var l := a.distance_to(b)
+	if l > 15.0: return "mano"
+	var vel := clampf_(l * 1.2 + 8, 10, 22)
+	for e in players:   # ¿algún rival alcanza a meterse antes de que pase el balón?
+		if e.team == k.team or e.gk or e.stun > 0: continue
+		var c := Vector2(e.x, e.z); var u: float = clampf_((c - a).dot(b - a) / maxf(l * l, .01), 0, 1)
+		if u > .06 and c.distance_to(a + (b - a) * u) < 1.4 + u * l / vel * 6.6: return "mano"
+	return "corto"
+# mientras el portero la trae: los suyos se abren a pedirla (dos por las bandas, uno al centro, uno arriba) y los rivales los marcan sin meterse al área
+func gkApoyo(p) -> Vector2:
+	var k = ball.gk; var d: float = dirOf(k.team); var gx: float = -d * L; var F: Array = sort_by(fieldOf(k.team), func(m): return m.z)
+	var ka: float = (k.x - gx) * d; var x1 := maxf(12.5, ka + 7.0); var x2 := maxf(17.5, ka + 11.0)   # guardan distancia si el portero sale a la orilla
+	var lug := func(i: int) -> Vector2:
+		if i == 0: return Vector2(x1, -9.0)
+		if i == F.size() - 1: return Vector2(x1, 9.0)
+		return Vector2(x2, clampf_(k.z * .5, -3.0, 3.0)) if i == 1 else Vector2(25.0, -clampf_(k.z * .5, -4.0, 4.0))
+	if p.team == k.team:
+		var q: Vector2 = lug.call(maxi(0, F.find(p))); var o = nearestOpp(p)
+		if o and d2(p, o) < 3.4: q += Vector2((p.x - o.x) * d, p.z - o.z).normalized() * 2.2   # se le quita de encima al que lo marca
+		return Vector2(gx + d * clampf_(q.x, maxf(10.8, ka + 5.5), 30.0), clampf_(q.y, -HW + 2.5, HW - 2.5))
+	var R: Array = sort_by(fieldOf(p.team), func(m): return m.z); var i2 := clampi(R.find(p), 0, F.size() - 1); var m2 = F[i2]
+	return Vector2(gx + d * maxf((m2.x - gx) * d + 3.2, 13.0), m2.z * .86)
 func catchBall(k) -> void:
 	k.catchY = ball.y
 	if ball.y > 1.75 and k.dive <= 0: k.highT = .45
 	elif k.dive <= 0: k.blockT = .5
-	ball.gk = k; ball.owner = null; k.hold = 2.2 if (k.team == 0 or H1) else rand(.55, .95)
-	if k.dive > 0 or k.plan == "estirada": k.hold = maxf(k.hold, rand(1.35, 1.6))
+	ball.gk = k; ball.owner = null; ball.deGk = 0; k.paseo = null; k.hold = GK_PASEO if humanTeam(k.team) else rand(.9, 1.6)
+	if not (k.dive > 0) and k.plan != "estirada" and k.hitV > 22: k.vx = -dirOf(k.team) * minf(k.hitV, 50) * .1; k.hitV = 0   # v385: de pie, el golpe lo recorre para atrás
+	if k.dive > 0 or k.plan == "estirada": k.sueloT = GK_SUELO.get(k.lance, 1.55) if k.plan == "estirada" else 1.55
 	k.distrib = null; ball.super = false; ball.passTo = null; ball.cross = false; ball.vx = 0.0; ball.vy = 0.0; ball.vz = 0.0; sfx("catch")
 func gkTargets(k, dir):
 	var mates = fieldOf(k.team).filter(func(m): return m.stun <= 0); var best = null; var bs = -1e9
@@ -1004,27 +1169,25 @@ func gkTargets(k, dir):
 		if dir:
 			var dx: float = m.x - k.x; var dz: float = m.z - k.z; var l = hypot(dx, dz); if l == 0: l = 1
 			s += (dx * dir.x + dz * dir.z) / l * 6
+		if k.gk and dist < 5.0: s -= 4.0
 		if s > bs: bs = s; best = m
 	return best
 func keeperDistribute(k, type = null, dir = null) -> void:
-	if k.distrib: return
+	if k.distrib or k.sueloT > 0: return   # v384: primero se levanta
 	var d = dirOf(k.team)
 	if not type:
-		var t = gkTargets(k, null); var o = nearestOpp(t) if t else null; var open: bool = t and (not o or d2(t, o) > 4.5); var dist: float = d2(k, t) if t else 99.0
-		var no = nearestOpp(k); var press: bool = no and d2(k, no) < 5.5
-		if press: type = "largo"
-		elif open and dist < 13: type = "mano" if (no and d2(k, no) < 9) else ("corto" if dist < 8 else "mano")
-		elif open and dist < 22: type = "mano"
-		else: type = "largo"
-	k.distrib = {"type": type, "t": 0.0, "dir": dir, "target": null if type == "largo" else gkTargets(k, dir)}
-	if type == "largo" and not k.distrib.target:
+		var t = gkLibre(k); dir = {"x": (t.x - k.x) / maxf(d2(k, t), .1), "z": (t.z - k.z) / maxf(d2(k, t), .1)} if t and not dir else dir; type = gkComo(k, t) if t and d2(k, t) < 24 else "largo"
+	var lejos: bool = type == "largo"   # v385: siempre saca con la mano (regla del juego); el largo busca al más adelantado
+	if lejos: type = "mano"
+	var tq = null if lejos else gkTargets(k, dir)
+	if type == "auto": type = gkComo(k, tq)
+	k.distrib = {"type": type, "t": 0.0, "dir": dir, "target": tq, "alto": type == "mano" and tq != null and d2(k, tq) < 15.0}
+	if not k.distrib.target:
 		var far = null; var fx_ = -1e9
 		for m in fieldOf(k.team):
 			var v: float = m.x * d
 			if v > fx_: fx_ = v; far = m
 		k.distrib.target = far
-	if k.distrib.target: faceTo(k, k.distrib.target.x - k.x, k.distrib.target.z - k.z)
-	else: faceTo(k, d, 0)
 
 # la posición de la mano la da el dibujo (huesos); sin dibujo se usa la posición aproximada
 func handPos(k, which: String):
@@ -1034,20 +1197,31 @@ func ballToHands(k, which: String) -> bool:
 	var h = handPos(k, which)
 	if not h: return false
 	ball.x = h.x; ball.y = maxf(BR, h.y); ball.z = h.z; ball.vx = 0.0; ball.vy = 0.0; ball.vz = 0.0; return true
+# v386: a dónde queda el compañero cuando le llegue el balón; el cuerpo voltea hacia allá mientras se acomoda y el balón sale justo por ahí
+func _gkMeta(k, s) -> Vector2:
+	var tg = s.target
+	if not tg: return Vector2(k.x + dirOf(k.team) * 12.0, k.z)
+	var tt: float = clampf_(d2(k, tg) / 15.0, .80, 1.05) if s.get("alto") else clampf_(d2(k, tg) / 19.0, .35, .9); var ex := 0.0; var ez := 0.0
+	if s.get("alto"):   # la bombeada cae al lado contrario del que lo marca
+		var o = nearestOpp(tg)
+		if o and d2(tg, o) < 6.0: var w := maxf(d2(tg, o), .3); ex = (tg.x - o.x) / w * 1.7; ez = (tg.z - o.z) / w * 1.7
+	return Vector2(clampf_(tg.x + tg.vx * tt * .8 + ex, -L + 1.0, L - 1.0), clampf_(tg.z + tg.vz * tt * .8 + ez, -HW + 1.0, HW - 1.0))
+func _gkVoltea(k, want: float, vel: float, tope: float) -> void:
+	var f0: float = PI / 2 if dirOf(k.team) > 0 else -PI / 2; k.face = rotate_toward(k.face, f0 + clampf_(wrapf(want - f0, -PI, PI), -tope, tope), vel)
 func gkSequence(k, dt: float) -> bool:
 	var s = k.distrib
 	if not s: return false
-	s.t += dt; var d = dirOf(k.team); var hx = sin(k.face); var hz = cos(k.face); var tg = s.target
+	s.t += dt; var d = dirOf(k.team); var gm := _gkMeta(k, s); _gkVoltea(k, atan2(gm.x - k.x, gm.y - k.z), dt * 11.0, 1.9); var hx = sin(k.face); var hz = cos(k.face); var tg = s.target
 	if s.type == "mano":
 		k.throwT = s.t
 		if not ballToHands(k, "r"): ball.x = k.x - hx * .2; ball.z = k.z - hz * .2; ball.y = 1.05 + minf(1, s.t / .35) * 1.3
-		if s.t >= .6:
-			var tx: float = tg.x if tg else k.x + d * 12; var tz: float = tg.z if tg else k.z
-			release(k); k.kickT = 0; ball.y = 2.2; var dx: float = tx - ball.x; var dz: float = tz - ball.z; var l = hypot(dx, dz); if l == 0: l = 1
-			var ft = clampf_(l / 19, .35, .9)
+		if s.t >= .54:
+			var tx: float = gm.x; var tz: float = gm.y
+			release(k); k.kickT = 0; var dx: float = tx - ball.x; var dz: float = tz - ball.z; var l = hypot(dx, dz); if l == 0: l = 1
+			var ft = clampf_(l / 15, .80, 1.05) if s.get("alto") else clampf_(l / 19, .35, .9)   # con un rival enmedio la bombea por encima
 			ball.vx = dx / ft; ball.vz = dz / ft; ball.vy = (1 - ball.y) / ft + .5 * GRAV * ft; ball.passTo = tg
 			if tg: setCtrl(k.team, tg)
-			sfx("pass"); k.distrib = null; k.throwT = -1; ball.tried[k.team] = true; k.pcd = 1.2
+			sfx("pass"); k.distrib = null; k.throwT = -1; ball.deGk = T; k.prisaT = 2.2; ball.tried[k.team] = true; k.pcd = 1.2
 		return true
 	if s.type == "largo":
 		if s.t < .45:
@@ -1061,14 +1235,14 @@ func gkSequence(k, dt: float) -> bool:
 		k.distrib = null; ball.tried[k.team] = true; k.pcd = 1.2; return true
 	if s.type == "corto":
 		k.crouchT = s.t / .3 if s.t < .3 else maxf(0, 1 - (s.t - .3) / .3)
-		if not (s.t < .6 and ballToHands(k, "r")): ball.x = k.x + hx * .75; ball.z = k.z + hz * .75; ball.y = maxf(BR, 1.05 - s.t / .3 * (1.05 - BR))
-		if s.t >= .6:
-			var tx3: float = tg.x if tg else k.x + d * 10; var tz3: float = tg.z if tg else k.z
+		if not (s.t < .46 and ballToHands(k, "r")): ball.x = k.x + hx * .75; ball.z = k.z + hz * .75; ball.y = maxf(BR, 1.05 - s.t / .3 * (1.05 - BR))
+		if s.t >= .46:
+			var tx3: float = gm.x; var tz3: float = gm.y
 			release(k); ball.y = BR; var dx3: float = tx3 - ball.x; var dz3: float = tz3 - ball.z; var l3 = hypot(dx3, dz3); if l3 == 0: l3 = 1
 			var sp = clampf_(l3 * 1.2 + 8, 10, 22)
 			ball.vx = dx3 / l3 * sp; ball.vz = dz3 / l3 * sp; ball.vy = .6; ball.passTo = tg
 			if tg: setCtrl(k.team, tg)
-			sfx("pass"); k.distrib = null; k.crouchT = 0; ball.tried[k.team] = true; k.pcd = 1.2
+			sfx("pass"); k.distrib = null; k.crouchT = 0; ball.deGk = T; k.prisaT = 2.2; ball.tried[k.team] = true; k.pcd = 1.2
 		return true
 	return false
 
@@ -1083,9 +1257,109 @@ func nearestOpp(p):
 const CHAR_SCALE := 1.12
 func knock(o, dx: float, dz: float, power: float, stun: float) -> bool:
 	if o.star > 0: return false
-	power *= o.knockRes if o.knockRes else 1.0; o.vx = dx * power; o.vz = dz * power; o.stun = maxf(o.stun, stun); o.act = null; o.recover = 0
+	o.velB = hypot(o.vx, o.vz); o.velBx = o.vx; o.velBz = o.vz; o.tumb = 0; power *= o.knockRes if o.knockRes else 1.0; o.vx = dx * power; o.vz = dz * power; o.stun = maxf(o.stun, stun); o.act = null; o.recover = 0
 	if ball.gk == o: ball.gk = null; ball.vx = rand(-5, 5); ball.vz = rand(-5, 5); ball.vy = 4.0; ball.tried = [true, true]
 	loseBall(o, dx, dz); return true
+# v348: embestida: sale recto y rasante, cae de frente, se arrastra frenando poco a poco y se queda rendido antes de pararse
+# v349: el avance de cada caída sale de la física (anims/caidas/avance.json); el juego solo lo sigue, así el cuerpo no patina
+static var _avance := {}
+static func avance_de(id: String, tipo: String) -> Array:
+	if _avance.is_empty(): _avance = JSON.parse_string(FileAccess.get_file_as_string("res://anims/caidas/avance.json"))
+	var A: Dictionary = _avance.get(id, _avance["campeon"]); return A.get(tipo, A["frente"])
+static func _todas(id: String) -> Dictionary: avance_de(id, "frente"); return _avance.get(id, _avance["campeon"])
+const TUM_LEV := 1.0   # v353: cada levantada ya trae su propio tiempo (chicos rápido, grandes lento)
+func _tumbo_mueve(p, dt: float) -> void:
+	var C: Dictionary = p.tumC; var Z: Array = C.z; var t0: float = p.tumT; p.tumT += dt; var a := [0.0, 0.0]; var i := 0
+	for t in [t0, p.tumT]:
+		var u := minf(t * 30.0, Z.size() - 1.001); a[i] = lerpf(Z[int(u)], Z[int(u) + 1], u - int(u)); i += 1
+	var v: float = (a[1] - a[0]) / maxf(dt, .0001) * p.tumK; p.vx = sin(p.tumF) * v; p.vz = cos(p.tumF) * v
+	if not (p.tumL > 0) and p.stun <= float(C.lev) / TUM_LEV:   # empieza a levantarse: el frente del titán pasa a ser hacia donde quedó
+		p.tumL = .0001; p.face += float(C.giro) * (-1.0 if p.tumM == 1 else 1.0)
+	elif not (p.tumL > 0): p.face = rotate_toward(p.face, p.tumA, dt * 26.0)
+	if p.tumL > 0:   # v353: da el paso de verdad mientras se para (el pie plantado no patina)
+		var u0: float = p.tumL / float(C.lev); p.tumL += dt; var u1: float = p.tumL / float(C.lev); var av: float = (smoothstep(.40, .92, u1) - smoothstep(.40, .92, u0)) * float(C.get("dz", 0.0)) / maxf(dt, .0001)
+		p.vx = sin(p.face) * av; p.vz = cos(p.face) * av
+	p.flyY = maxf(0.0, or0(p.tumH) * (1.0 - pow(minf(1.0, p.tumT / maxf(.05, float(C.ta))), 2.0)))   # venía de más alto: baja hasta el vuelo de la animación
+	if String(p.tumQ).begins_with("muro") or p.tumQ == "trapo" or p.tumQ == "tabla" or String(p.tumQ).begins_with("alto") or p.tumQ == "aplasta" or p.tumT > float(C.ta) * .78: return   # si ya va acostado, solo se desliza hasta el muro
+	# v350: si va volando y topa con el muro, se estampa
+	var lx := L - .45; var lz := HW - .5; var dx := sin(p.tumF); var dz := cos(p.tumF)
+	var al_muro: bool = absf(dz) * v > 4.0 and (lz - absf(p.z)) < .95 and dz * p.z > 0
+	var al_fondo: bool = absf(dx) * v > 4.0 and (lx - absf(p.x)) < .95 and dx * p.x > 0 and absf(p.z) > GW + .6
+	if not al_muro and not al_fondo: return
+	var n := Vector2(0, sgn(p.z)) if al_muro else Vector2(sgn(p.x), 0); var haM := atan2(n.x, n.y)
+	_tumba(p, haM, "muro" if cos(p.face - haM) > 0 else "muroe", float(p.tumb) - 1.0)
+	hitstop = maxf(hitstop, .05); shakeAmt = maxf(shakeAmt, .55); _fx("estampa", [n.x * (L if al_fondo else 0.0) + (p.x if al_muro else 0.0), n.y * HW + (p.z if al_fondo else 0.0), n.x, n.y])
+	sfx("hit")
+var tumbos := 0
+var tipos_c := {}   # cuántas de cada una (para revisar)
+# hacia dónde sale (ang) y qué caída es; acomoda al titán para que la animación salga en esa dirección
+func _tumba(o, ang: float, tipo: String, pw: float) -> void:
+	var de_el: Dictionary = {} if not o.card else _todas(o.card.id); if not de_el.has(tipo): tipo = "frente"   # si a un titán le falta esa caída
+	var A := avance_de(o.card.id if o.card else "", tipo); tumbos += 1; tipos_c[tipo] = int(tipos_c.get(tipo, 0)) + 1
+	var alto: float = or0(o.flyY)   # v351: si le pegan en el aire (atropellado) o lo suelta el tornado, sigue desde esa altura
+	if or0(o.tumb) > 0 and o.tumT > .1 and o.tumT < float(o.tumC.ta): alto += 1.3 if o.tumQ in ["bomba", "bombae", "alto", "altoe"] else .7
+	o.tumH = maxf(0.0, alto - (5.4 if tipo == "trapo" else 0.0)); o.spinT = 0.0; o.slip = 0.0
+	o.tumQ = tipo; o.tumV = randi() % A.size(); o.tumM = randi() % 2; o.tumC = A[o.tumV]; o.tumT = 0.0; o.tumL = 0; o.tumb = 1.0 + pw; o.tumN = or0(o.tumN) + 1; o.tumF = ang; o.aireLibre = 0
+	if tipo == "lado":
+		o.tumM = 0 if sin(ang - o.face) > 0 else 1; o.tumA = ang - (PI / 2 if o.tumM == 0 else -PI / 2)   # base: sale hacia su izquierda
+	elif tipo in ["espalda", "senton", "muroe", "bombae", "puno", "panza", "rebotee", "rueda", "altoe"]: o.tumA = ang + PI
+	else: o.tumA = ang
+	o.flyVy = 0.0; o.flyY = o.tumH; o.flyTier = 1 if pw > .75 else 0
+	if tipo in ["rebote", "rebotee", "alto", "altoe"]:   # v354: vuelos largos: si no caben antes del muro, salen más cortos (el rasante muy pegado sí se estampa)
+		var q0 := _al_muro(o, ang); var zf: float = absf(o.tumC.z[o.tumC.z.size() - 1])
+		o.tumK = minf(o.tumK, 9.6 / maxf(zf, .5))
+		if q0 < zf * o.tumK and not (tipo.begins_with("rebote") and q0 < 2.6): o.tumK = maxf(.25, q0 / maxf(zf, .5))
+	if tipo in ["frente", "espalda", "lado", "trompo", "puno", "panza"]:   # muro cerca: sale con más vuelo para alcanzar a estamparse
+		var q := _al_muro(o, ang)
+		if q < 4.2: var Z: Array = o.tumC.z; var zz: float = Z[int(float(o.tumC.ta) * .62 * 30.0)]; o.tumK = clampf(maxf(0, q - .9) / maxf(zz, .3), o.tumK, 2.1)
+	var base: float = {"senton": 1.15, "rodillas": 1.5}.get(tipo, 2.4 if pw > .75 else 1.85); o.stun = maxf(base, float(o.tumC.fin) + .12 + float(o.tumC.lev) / TUM_LEV)
+# v351: tumbado por un poder. K = qué tanto lo avienta (1 = como en la física)
+const RAYO_TUMBA := true   # v354: se electrocuta de pie todo el tiempo y al terminar cae tieso como tabla
+# cuánto hay de aquí al muro en esa dirección (99 = lejos)
+func _al_muro(o, ang: float) -> float:
+	var dx := sin(ang); var dz := cos(ang); var q := 99.0
+	if dz * o.z > 0 and absf(dz) > .35: q = (HW - .5 - absf(o.z)) / absf(dz)
+	if dx * o.x > 0 and absf(dx) > .35 and absf(o.z) > GW + .6: q = minf(q, (L - .45 - absf(o.x)) / absf(dx))
+	return maxf(0.0, q)
+# v354: hacia dónde sale = el golpe + lo que ya traía corriendo (un golpe de lado a uno que corre lo manda en diagonal)
+func _rumbo(o, dx: float, dz: float, fuerza: float, inercia: float) -> Vector2:
+	var l := hypot(dx, dz); if l < .05: dx = sin(o.face); dz = cos(o.face); l = 1.0
+	return Vector2(dx / l * fuerza + or0(o.velBx) * inercia, dz / l * fuerza + or0(o.velBz) * inercia)
+# v354: explosión: cerca del centro sale muy alto; en la orilla sale de lado
+func explotado(o, dx: float, dz: float, cerca: float, K: float) -> void:
+	var V := _rumbo(o, dx, dz, 13.0, .4); var rel := absf(wrapf(atan2(V.x, V.y) - o.face, -PI, PI))
+	var kp: float = clampf(pow(1.0 / masaDe(o), .3), .85, 1.12)
+	if cerca < .6: volado(o, V.x, V.y, "altoe" if rel > PI / 2 else "alto", K * kp * (.75 + .5 * cerca))
+	else: volado(o, V.x, V.y, "bomba", K * kp * 1.2)
+func volado(o, dx: float, dz: float, tipo: String, K := 1.0) -> void:
+	var ang := atan2(dx, dz); var rel := absf(wrapf(ang - o.face, -PI, PI))
+	if tipo == "bomba" and rel > PI / 2: tipo = "bombae"
+	elif tipo == "panza" and rel < 1.1: tipo = "frente"
+	elif tipo == "soplo": tipo = "trompo" if randf() < .4 else ("espalda" if rel > 2.2 else ("lado" if rel > .9 else "frente"))
+	o.act = null; o.vx = 0.0; o.vz = 0.0; o.tumK = clampf(K, .7, 1.5); _tumba(o, ang, tipo, .8 if tipo != "resbalon" else .3); sfx("knock")
+# v354: tres salidas según el golpe (al ras con rebote, girando, aplastado ahí mismo); dirección y distancia salen de las dos velocidades y los dos pesos
+func embestido(o, dx: float, dz: float, pw: float, golpe := "hombro", quien = null) -> void:
+	var ma: float = masaDe(quien) * (float(quien.fisMul) if quien.fisMul else 1.0) if quien != null else 1.0; var R: float = ma / masaDe(o)   # R > 1: pega uno más pesado
+	var F: float = (6.0 if golpe == "barrida" else 10.5) * (1.0 + .2 * pw); var V := _rumbo(o, dx, dz, F, .95 if golpe == "barrida" else .85)
+	var ang := atan2(V.x, V.y); var rel := absf(wrapf(ang - o.face, -PI, PI)); var tipo := "frente"
+	o.tumK = clampf(V.length() / 12.5 * pow(R, .38) * (hypot(o.vx, o.vz) / 9.0 if golpe == "choque" else 1.0), .55, 1.4)
+	if golpe == "barrida":   # le quitan los pies: se va hacia donde iba corriendo
+		var hv: float = or0(o.velB); tipo = "maroma" if pw > .7 and randf() < .75 else "barrida"
+		if rel > 1.75: tipo = "espalda" if R > .8 else "rueda"
+		o.tumK = clampf((.75 + hv * .045) * pow(R, .2), .7, 1.25)
+	elif R < .8:   # le pegan a uno más pesado: apenas sale
+		if rel > 1.4: tipo = "rueda" if randf() < .65 else "senton"
+		else: tipo = "rodillas" if randf() < .5 else ("lado" if rel > .7 else "frente")
+		if tipo in ["rodillas", "senton", "rueda"]: o.tumK = clampf(o.tumK * 1.3, .8, 1.15)   # ya son cortas de por sí
+	elif golpe == "choque" and pw < .3 and R < 1.5: tipo = ("senton" if randf() < .55 else "espalda") if rel > 1.75 else ("rodillas" if rel < .9 else "lado"); o.tumK = 1.0 if tipo in ["senton", "rodillas"] else .75
+	elif R >= 1.4 and rel < 1.8 and randf() < .45: tipo = "aplasta"; o.tumK = 1.0   # un grandote lo azota ahí mismo
+	elif masaDe(o) > 1.3 and randf() < .5: tipo = "rueda" if rel > 1.4 else "lado"   # los muy pesados no rebotan: ruedan
+	elif masaDe(o) < 1.3 and randf() < (.8 if R >= 1.5 else (.6 if R > 1.15 else (.5 if pw > .75 else .25))): tipo = "rebotee" if rel > 1.75 else "rebote"
+	elif rel > 2.2: tipo = "espalda" if randf() < .7 else "frente"   # a veces el golpe lo voltea y cae de pecho
+	elif rel > .9: tipo = "lado" if randf() < .75 else "trompo"
+	elif randf() < (.4 if pw > .75 else .15): tipo = "trompo"
+	if golpe != "choque" and tipo in ["frente", "espalda", "lado", "trompo"]: o.tumK = maxf(o.tumK, .8)
+	_tumba(o, ang, tipo, pw); sfx("knock")
 # v306: empujón de hombro: el rival trastabilla (no cae) y a veces suelta el balón
 func shove(p, c) -> void:
 	var l = hypot(c.x - p.x, c.z - p.z); if l == 0: l = 1
@@ -1165,7 +1439,9 @@ func updateAct(p, dt: float) -> void:
 	p.actT -= dt; var f = maxf(0, 1 - 2.2 * dt) if p.act == "slide" else 1.0; p.vx *= f; p.vz *= f
 	if p.act == "slide" and randf() < .5: dust(p.x, p.z)
 	for o in players:
-		if o.team == p.team or p.hitSet.has(o) or o.stun > 0: continue
+		if o.team == p.team or p.hitSet.has(o): continue
+		var aire: bool = or0(o.tumb) > 0 and o.tumT > .12 and o.tumT < float(o.tumC.ta) and not String(o.tumQ).begins_with("muro") and p.act != "slide" and not (o.tumQ in ["trapo", "bomba", "bombae", "puno", "alto", "altoe"])   # v351: atropellado: le vuelven a pegar volando
+		if o.stun > 0 and not aire: continue
 		var d = d2(p, o); var reach: float = (1.05 + .25 * or0(p.actPw) if p.act == "slide" else 1.15 + .2 * or0(p.actPw)) * p.defReach * CHAR_SCALE
 		if d > reach: continue
 		if o.gk and p.act == "slide": continue
@@ -1177,15 +1453,17 @@ func updateAct(p, dt: float) -> void:
 			popText("¡Lo esquivó!", o.x, 2.4, o.z, "#bff"); o.vx += p.actDir.z * 3; o.vz -= p.actDir.x * 3; continue
 		var apw: float = or0(p.actPw)
 		if p.act == "slide":
-			if knock(o, p.actDir.x, p.actDir.z, 7.5 * p.fisMul * (1 + .4 * apw), .75 + .2 * apw) and not o.gk: launch(o, tackleVy(p, o, "slide"))
+			if knock(o, p.actDir.x, p.actDir.z, 7.5 * p.fisMul * (1 + .4 * apw), .75 + .2 * apw) and not o.gk: embestido(o, p.actDir.x, p.actDir.z, apw, "barrida", p)
 			if had: ball.vx = p.actDir.x * 8 + rand(-2, 2); ball.vz = p.actDir.z * 8 + rand(-2, 2); ball.vy = 2.5
 		else:
-			if knock(o, p.actDir.x, p.actDir.z, (5.0 if o.gk else 12.0) * p.fisMul * (1 + .4 * apw), (.5 if o.gk else .6) + .2 * apw) and not o.gk: launch(o, tackleVy(p, o, "body"))
+			if knock(o, p.actDir.x, p.actDir.z, (5.0 if o.gk else 12.0) * p.fisMul * (1 + .4 * apw), (.5 if o.gk else .6) + .2 * apw) and not o.gk: embestido(o, p.actDir.x, p.actDir.z, apw, "hombro", p); p.vx *= .4; p.vz *= .4; p.actT = minf(p.actT, .1); p.recover = 0
 			if had and not p.stun: take(p)
 		# v320: el impacto pesa según la fuerza de la entrada y el tamaño del que pega
 		var fz: float = clampf((1 + .6 * apw) * p.fisMul, .7, 1.8)
-		hitstop = .08 + .04 * fz if apw > .75 else .05 + .03 * fz; shakeAmt = maxf(shakeAmt, .3 + .22 * fz); _fx("golpe", [(p.x + o.x) / 2, (p.z + o.z) / 2, p.actDir.x, p.actDir.z, fz, apw > .75]); burst((p.x + o.x) / 2, 1, (p.z + o.z) / 2, 0xfff6a0, int(10 + 6 * fz), 5 + 3 * fz); ringFx((p.x + o.x) / 2, (p.z + o.z) / 2, 1.6 + .8 * fz, 0xfff6a0, .25)
-		fb("impacto", Vector3((p.x + o.x) / 2, 1.1, (p.z + o.z) / 2), 1.6 + .9 * fz)
+		hitstop = .08 + .04 * fz if apw > .75 else .05 + .03 * fz; shakeAmt = maxf(shakeAmt, .3 + .22 * fz); var cae: bool = or0(o.tumb) > 0
+		var niv := 3 if apw > .75 else (2 if apw > .2 or p.act != "slide" else 1)   # v355: 3 niveles de destello; si pega uno mucho más pesado, sube uno
+		if masaDe(p) / masaDe(o) >= 1.4: niv = mini(niv + 1, 3)
+		_fx("golpe", [(p.x + o.x) / 2, (p.z + o.z) / 2, sin(o.tumF) if cae else p.actDir.x, cos(o.tumF) if cae else p.actDir.z, fz, niv, .7 if p.act == "slide" else 1.15])
 		popText(HITS[randi() % HITS.size()], (p.x + o.x) / 2, 2.4, (p.z + o.z) / 2, "#fff"); sfx("hit")
 	if p.act == "slide" and not ball.owner and not ball.gk and ball.y < .8 and hypot(ball.x - p.x, ball.z - p.z) < 1:
 		ball.vx = p.actDir.x * 9; ball.vz = p.actDir.z * 9; ball.vy = 1.5; ball.lastTeam = p.team; p._tocoB = true
@@ -1367,7 +1645,7 @@ func aiTarget(p, dt: float) -> Dictionary:
 		elif s.r == "MED": tx = c.x + (gx - c.x) * .35; tz = c.z * .5 + homeZ * .4
 		else: tx = bx * .5 - d * 2; tz = homeZ * .7 + c.z * .2
 	elif ball.gk:
-		tx = homeX + (d * 8 if ball.gk.team == p.team else 0.0); tz = homeZ; spd = RUN * .6
+		var q_ := gkApoyo(p); tx = q_.x; tz = q_.y; spd = RUN * (.82 if ball.gk.team == p.team else .7)
 	else:
 		var tgt = landing() if ball.cross else {"x": ball.x + ball.vx * .3, "z": ball.z + ball.vz * .3}
 		var dist = func(m): return hypot(m.x - tgt.x, m.z - tgt.z)
@@ -1514,7 +1792,70 @@ func _turn_to(p, target: float, rate: float) -> void:
 	while df > PI: df -= PI * 2
 	while df < -PI: df += PI * 2
 	p.face += df * minf(1, rate)
+# ================== v356: moverse con peso ==================
+# La velocidad ya no se mezcla de golpe hacia donde se quiere ir: el titán tiene rumbo y rapidez. El rumbo gira con tope (curva más abierta entre más rápido
+# y más pesado), en la curva pierde algo de rapidez, y arrancar, frenar, cortar y dar media vuelta son maniobras con su animación (anims/movs).
+# A = arranque m/s2, F = frenado, lat = agarre en la curva, y cuánto dura cada maniobra (igual que en movs.py)
+const GM := {"peq": {"A": 34.0, "F": 34.0, "lat": 58.0, "arranca": .40, "frena": .40, "vuelta": .40, "corte": .28}, "med": {"A": 27.0, "F": 30.0, "lat": 47.0, "arranca": .48, "frena": .48, "vuelta": .48, "corte": .32},
+	"atl": {"A": 24.0, "F": 28.0, "lat": 42.0, "arranca": .52, "frena": .52, "vuelta": .52, "corte": .34}, "gra": {"A": 18.0, "F": 23.0, "lat": 33.0, "arranca": .64, "frena": .62, "vuelta": .62, "corte": .40}}
+func gm(p) -> Dictionary: return GM[Titan.group_of(p.card.id) if p.card else "med"]
+func _maniobra(p, k: String, e: float, s: float) -> void:
+	p.mov = {"k": k, "t": 0.0, "dur": gm(p)[k] * (.92 if isCtrl(p) else 1.0), "d0": atan2(p.vx, p.vz), "e": e, "s0": s}; p.movN = or0(p.movN) + 1; p.movCD = p.mov.dur + (.12 if isCtrl(p) else .55); manio[k] = int(manio.get(k, 0)) + 1
+var manio := {}
+# v356: los que no llevan el balón: el destino no brinca, corren en arco cuando va lejos y cada quien trae su ritmo
+func _natural(p, r: Dictionary, dt: float) -> Dictionary:
+	var db := hypot(ball.x - p.x, ball.z - p.z); var k := 1.0 - exp(-dt * (13.0 if db < 5.0 else 5.0)); var tx: float = r.tx; var tz: float = r.tz
+	if p.txT and T - float(p.txT) < .3: tx = lerpf(p.txS, tx, k); tz = lerpf(p.tzS, tz, k)
+	p.txS = tx; p.tzS = tz; p.txT = T + .0001
+	var dx: float = tx - p.x; var dz: float = tz - p.z; var l: float = hypot(dx, dz); var spd: float = r.spd
+	if l > 4.5 and db > 4.0:   # arco: se abre hacia un lado y va cerrando al llegar
+		var lado := 1.0 if (int(p.idx) + int(T / 4.0)) % 2 == 0 else -1.0; var o := minf(2.6, (l - 4.5) * .30) * lado; tx = clampf(tx - dz / l * o, -L + 1, L - 1); tz = clampf(tz + dx / l * o, -HW + 1, HW - 1)
+	if db > 6.0: spd *= 1.0 + .10 * sin(T * .9 + float(p.idx) * 2.3) - .04
+	return {"tx": tx, "tz": tz, "spd": spd}
+func _mueve(p, dvx: float, dvz: float, dt: float, mov0) -> void:
+	var G := gm(p); var ctrl: bool = isCtrl(p); var con: bool = ball.owner == p; var ds := hypot(dvx, dvz); var s := hypot(p.vx, p.vz)
+	var h: float = atan2(p.vx, p.vz) if s > .2 else float(p.face); var hd := atan2(dvx, dvz) if ds > .3 else h; var e := wrapf(hd - h, -PI, PI); p.lead = e; p.movCD = or0(p.movCD) - dt
+	if mov0:   # ---- a media maniobra
+		var M: Dictionary = mov0; var u0: float = M.t / M.dur; M.t += dt; var u: float = minf(1.0, M.t / M.dur); var ed := wrapf(hd - float(M.d0), -PI, PI)
+		if M.k == "frena":
+			if ds < 2.0 or u0 < .08:
+				s = float(M.s0) * pow(1.0 - u, 1.6); p.vx = sin(M.d0) * s; p.vz = cos(M.d0) * s; p.face = M.d0
+				if u < 1.0: p.mov = M
+				return
+		elif M.k == "vuelta":
+			if ds > 2.0 and absf(ed) < 1.0 and u0 < .40: pass   # se arrepintió: sigue de frente
+			else:
+				if ds > 1.0 and absf(ed) > 1.4: M.e = lerpf(M.e, ed if signf(ed) == signf(M.e) else ed + TAU * signf(M.e), minf(1.0, dt * 14.0))
+				var va: float = float(M.s0) * pow(maxf(0.0, 1.0 - u / .42), 1.3); var vb: float = .9 * (ds if ds > 1.0 else 0.0) * smoothstep(.40, 1.0, u); var d1: float = M.d0 + M.e
+				p.vx = sin(M.d0) * va + sin(d1) * vb; p.vz = cos(M.d0) * va + cos(d1) * vb; p.face = M.d0 + M.e * smoothstep(.06, .66, u)
+				if u < 1.0: p.mov = M
+				else: p.wT = 0.0
+				return
+		else:   # corte
+			if ds > 1.0 and absf(ed) < 2.3 and signf(ed) == signf(M.e): M.e = lerpf(M.e, ed, minf(1.0, dt * 12.0))
+			if ds > 1.0:
+				var hh: float = M.d0 + M.e * smoothstep(.05, .80, u); s = lerpf(M.s0, ds, u) * (1.0 - .42 * pow(sin(PI * minf(1.0, u / .9)), 1.2)); p.vx = sin(hh) * s; p.vz = cos(hh) * s; p.face = hh
+				if u < 1.0: p.mov = M
+				else: p.wT = 0.0
+				return
+	var ae := absf(e)
+	if p.movCD <= 0 and not p.charging and (not con or hypot(ball.x - p.x, ball.z - p.z) < 1.35):
+		if s > 4.4 and ds > 3.0 and ae > 2.05: _maniobra(p, "vuelta", e, s); return
+		if s > 5.0 and ds > 4.0 and ae > 1.0: _maniobra(p, "corte", e, s); return
+		if s > 4.0 and ds < 2.0 and ds < s * .35 and not con: _maniobra(p, "frena", 0.0, s); return
+		if s < 1.5 and ds > 4.0: p.arrN = or0(p.arrN) + 1; p.arrT = T + .0001; p.movCD = .5; manio["arranca"] = int(manio.get("arranca", 0)) + 1
+	# ---- rumbo con tope de giro
+	var ag := (1.0 if ctrl else .82) * (1.45 if con or ball.passTo == p else 1.0) * (1.25 if p.burst > 0 else 1.0)
+	if s < 1.2: h = hd; p.wT = 0.0
+	else:
+		var wm: float = float(G.lat) * ag / maxf(s, 2.4); var wq := clampf(e * 10.0, -wm, wm); p.wT = lerpf(or0(p.wT), wq, minf(1.0, dt * (22.0 if ctrl else 15.0))); h += float(p.wT) * dt
+	# ---- rapidez: en la curva afloja un poco; arrancar cuesta
+	var dsv := ds * (1.0 - .36 * clampf(ae / 1.5, 0.0, 1.0)) if s > 1.2 else ds
+	if dsv > s: s = minf(dsv, s + float(G.A) * (1.0 - .6 * s / maxf(ds, 2.0)) * dt)
+	else: s = maxf(dsv, s - float(G.F) * dt)
+	p.vx = sin(h) * s; p.vz = cos(h) * s
 func updatePlayer(p, dt: float) -> void:
+	var mov0 = p.mov; p.mov = null   # v356: la maniobra solo sigue si el jugador llega hasta _mueve
 	if cine and cine.p == p: p.vx *= .5; p.vz *= .5; return
 	tackleChargeTick(p, dt); p.tcd -= dt; p.pcd -= dt; p.zapcd -= dt
 	if p.star > 0:
@@ -1533,7 +1874,11 @@ func updatePlayer(p, dt: float) -> void:
 		if ball.owner == p: loseBall(p, 0, 0)
 		return
 	if p.stun > 0:
+		if RAYO_TUMBA and p.rayoT > 0 and not p.gk and p.stun <= dt * 1.5 and not (or0(p.tumb) > 0): p.rayoT = 0; volado(p, sin(p.face), cos(p.face), "tabla")
 		p.stun -= dt; var f = maxf(0, 1 - 3 * dt)
+		if or0(p.tumb) > 0:   # v348: en el aire no frena; en el pasto raspa parejo hasta parar
+			_tumbo_mueve(p, dt); f = 1.0
+			if p.stun <= 0: p.tumb = 0; p.stun = 0.0; p.rayoT = 0
 		if or0(p.aireLibre) > 0:   # v331: sale volando del tornado: sin fricción mientras va en el aire
 			if p.flyY > .3: f = 1.0
 			else: p.aireLibre = 0
@@ -1550,7 +1895,7 @@ func updatePlayer(p, dt: float) -> void:
 			if z.kind == "lodo" and hypot(p.vx, p.vz) > 2 and not (p.mudS > 0): p.mudS = 1.4; psfx("lodo_pisa")
 			if p.mudS > 0: p.mudS -= dt
 	var dvx = 0.0; var dvz = 0.0
-	if isCtrl(p):
+	if isCtrl(p) and not gkManejando(p.team):
 		var J = joyFor(p.team); var jx: float = -J.y; var jz: float = J.x; var m = hypot(jx, jz)
 		var sp: float = RUN * p.spdMul * (p.dribMul if ball.owner == p else 1.0) * (.45 if p.charging else 1.0) * (1.35 if p.star > 0 else 1.0) * slow
 		p.burstCd = or0(p.burstCd) - dt; p.burst = or0(p.burst) - dt
@@ -1561,6 +1906,11 @@ func updatePlayer(p, dt: float) -> void:
 		if (pressT if p.team == 0 else pressT1) > 0 and m < .2 and ball.owner and ball.owner.team != p.team:
 			var dx: float = ball.x - p.x; var dz: float = ball.z - p.z; var l = hypot(dx, dz); if l == 0: l = 1
 			dvx = dx / l * sp; dvz = dz / l * sp
+		elif ball.deGk is float and ball.passTo == p and not ball.owner and not ball.gk and (m < .2 or T - ball.deGk < .45):   # v389: saque del portero: va solo por el balón mientras no toques la palanca
+			var ra = aiTarget(p, dt)
+			if ra:
+				var ax: float = ra.tx - p.x; var az: float = ra.tz - p.z; var al := hypot(ax, az)
+				if al > .3: var ak: float = minf(1, al / 1.2) * maxf(ra.spd, RUN) * p.spdMul * slow; dvx = ax / al * ak; dvz = az / al * ak
 		elif m > .12:
 			var k = stickZone(p, m); dvx = jx / m * k * sp; dvz = jz / m * k * sp
 		if p.charging: p.charge = minf(1, p.charge + dt * 1.1 * p.chargeMul)
@@ -1574,6 +1924,7 @@ func updatePlayer(p, dt: float) -> void:
 			if near and p.x * dirOf(p.team) > L - 20 and randf() < .6 * dt * 20: tryVolley(p)
 		if not p.remK and ball.passTo == p and not ball.owner and p.x * dirOf(p.team) > L - (20.0 if ball.cross else 13.0) and randf() < (3.0 if ball.cross else .9) * dt: armRemate(p)
 		if not r: r = {"tx": p.x, "tz": p.z, "spd": 0.0}
+		if ball.owner != p and ball.passTo != p: r = _natural(p, r, dt)
 		var dx2: float = r.tx - p.x; var dz2: float = r.tz - p.z; var l2 = hypot(dx2, dz2)
 		var sp2: float = r.spd * p.spdMul * (p.dribMul if ball.owner == p else 1.0) * (1.35 if p.star > 0 else 1.0) * slow
 		if l2 > .3:
@@ -1619,21 +1970,25 @@ func updatePlayer(p, dt: float) -> void:
 		var vl = hypot(vx, vz)
 		if vl > cap: vx *= cap / vl; vz *= cap / vl
 		dvx = vx; dvz = vz
+		if I and hypot(ball.x - p.x, ball.z - p.z) < 1.35:   # v356: con el balón cerca manda la palanca; el balón lo va siguiendo
+			var ade: float = (ball.x - p.x) * I.x + (ball.z - p.z) * I.z; var sv: float = cap * (1.0 if ade > .15 else .8); dvx = I.x * sv; dvz = I.z * sv
 		if hypot(px - p.x, pz - p.z) < .8: p.wantFace = fd
 	if p.turnK: dvx *= 1 - KTURN.slow; dvz *= 1 - KTURN.slow
 	elif p.windK: dvx *= 1 - KPREP.frena; dvz *= 1 - KPREP.frena
-	var acc = minf(1, (2.5 if slow < 1 else ((22.0 if p.burst > 0 else 14.0) if isCtrl(p) else (12.0 if ball.owner == p else 10.5))) * dt)   # v311: giros con más peso
-	# v307: inercia: al cambiar de sentido con velocidad, frena y derrapa antes de arrancar al otro lado (no gira en seco)
-	var vsp := hypot(p.vx, p.vz)
-	if vsp > 3.5 and slow >= 1:
-		var dl := hypot(dvx, dvz)
-		if dl > .5:
-			var cosd: float = (p.vx * dvx + p.vz * dvz) / (vsp * dl)
-			if cosd < .3: acc *= lerpf(.55, .8, clampf_((cosd + 1) / 1.3, 0, 1)) if not isCtrl(p) else lerpf(.7, .9, clampf_((cosd + 1) / 1.3, 0, 1))
-	p.vx += (dvx - p.vx) * acc; p.vz += (dvz - p.vz) * acc
+	if p.remK or p.windK or p.turnK or p.regT > 0 or slow < 1:   # remates, regates y lodo: como antes (llegan justo a tiempo)
+		var acc = minf(1, (2.5 if slow < 1 else ((22.0 if p.burst > 0 else 14.0) if isCtrl(p) else (12.0 if ball.owner == p else 10.5))) * dt)   # v311: giros con más peso
+		# v307: inercia: al cambiar de sentido con velocidad, frena y derrapa antes de arrancar al otro lado (no gira en seco)
+		var vsp := hypot(p.vx, p.vz)
+		if vsp > 3.5 and slow >= 1:
+			var dl := hypot(dvx, dvz)
+			if dl > .5:
+				var cosd: float = (p.vx * dvx + p.vz * dvz) / (vsp * dl)
+				if cosd < .3: acc *= lerpf(.55, .8, clampf_((cosd + 1) / 1.3, 0, 1)) if not isCtrl(p) else lerpf(.7, .9, clampf_((cosd + 1) / 1.3, 0, 1))
+		p.vx += (dvx - p.vx) * acc; p.vz += (dvz - p.vz) * acc
+	else: _mueve(p, dvx, dvz, dt, mov0)
 	var spd = hypot(p.vx, p.vz)
 	if p.remK: _turn_to(p, p.remK.face, 14 * dt)
-	elif p.turnK or p.windK or p.kickT > 0: pass
+	elif p.turnK or p.windK or p.kickT > 0 or p.mov: pass
 	elif p.wantFace: _turn_to(p, atan2(p.wantFace.x, p.wantFace.z), 20 * dt)
 	elif ball.passTo == p and not ball.owner and not ball.gk and hypot(ball.x - p.x, ball.z - p.z) < 14:
 		var tb = atan2(ball.x - p.x, ball.z - p.z); var tg = atan2(dirOf(p.team), 0); var dg = angD(tg, tb)
@@ -1662,14 +2017,14 @@ func bump(a, b, nx: float, nz: float) -> void:
 		var p = par[0]; var imp: float = vn * 1.15 * par[1] / (ma + mb); var ux: float = nx * par[2]; var uz: float = nz * par[2]
 		p.chqCD = .8; var llevaba: bool = ball.owner == p
 		if imp > 4.6:
-			piso = true; knock(p, ux, uz, imp * .8, .7); launch(p, 3.4)
+			piso = true; knock(p, ux, uz, imp * .8, .7); embestido(p, ux, uz, .0 if imp < 7.0 else .5, "choque", b if p == a else a); var fr := clampf(imp / 9.0, .5, 1.0); p.vx *= fr; p.vz *= fr
 		else:
 			p.vx += ux * imp; p.vz += uz * imp
 			if imp > 2.6:
 				p.tropT = .35
 				if llevaba and randf() < .5: loseBall(p, ux, uz); ball.vx *= .5; ball.vz *= .5; ball.vy = 1.8
-	sfx("hit"); fb("impacto", Vector3(cx, 1.1, cz), 2.0 if piso else 1.2)
-	if piso: hitstop = maxf(hitstop, .05); shakeAmt = maxf(shakeAmt, .3); _fx("golpe", [cx, cz, nx, nz, .8, false])
+	sfx("hit"); _fx("golpe", [cx, cz, nx, nz, .8 if piso else .4, 2 if vn > 9.0 else 1])
+	if piso: hitstop = maxf(hitstop, .05); shakeAmt = maxf(shakeAmt, .3);
 func separate() -> void:
 	for i in players.size():
 		var a = players[i]
@@ -1756,8 +2111,10 @@ func update(dt: float) -> void:
 		for p in players:
 			if p.team == t.team or p.gk or p.stun > 0 or p.star > 0: continue
 			if hypot(p.x - t.x, p.z - t.z) < 1.7:   # v332: cáscara más grande
-				p.stun = 1.6; p.slip = 1.6; p.vx *= 1.4; p.vz *= 1.4; p.act = null; loseBall(p, 0, 0); t.life = 0
-				_fx("peel_fly", [t.mesh, p.vx, p.vz]); t.mesh = null; popText("¡Resbalón!", p.x, 2.4, p.z, "#ffe14d"); psfx("cascara"); sfx("slip"); break
+				p.act = null; loseBall(p, 0, 0); t.life = 0; var hp := hypot(p.vx, p.vz); var px: float = p.vx * 1.4; var pz: float = p.vz * 1.4
+				if hp < .5: px = sin(p.face); pz = cos(p.face)
+				p.face = atan2(px, pz); volado(p, px, pz, "resbalon", .8 + hp * .06)
+				_fx("peel_fly", [t.mesh, px, pz]); t.mesh = null; popText("¡Resbalón!", p.x, 2.4, p.z, "#ffe14d"); psfx("cascara"); sfx("slip"); break
 	for t in traps:
 		if t.life <= 0 and t.mesh: vxRemove(t.mesh)
 	traps = traps.filter(func(t): return t.life > 0)
@@ -1852,7 +2209,7 @@ func simBtnDown(t, k: String) -> void:
 	if ball.gk and ball.gk.team == t and not ball.gk.distrib and state == "play":
 		if k == "r": return
 		var mj = hypot(J.x, J.y); var dir = {"x": -J.y / mj, "z": J.x / mj} if mj > .25 else null
-		keeperDistribute(ball.gk, "largo" if k == "a" else ("mano" if k == "b" else "corto"), dir); return
+		keeperDistribute(ball.gk, "largo" if k == "a" else ("auto" if k == "b" else "mano"), dir); return
 	var u = ctrlOf(t)
 	if state != "play" or pause > 0 or not u: return
 	if u.stun > 0 or u.act or u.recover > 0: return
@@ -2041,7 +2398,7 @@ func updatePowers(dt: float) -> void:
 				if p.gk:
 					p.stun = 1.8
 					if ball.gk == p: ball.gk = null; ball.vy = 4.0; ball.vx = rand(-4, 4); ball.vz = rand(-4, 4)
-				else: p.stun = maxf(p.stun, 1.6 * e.S); p.act = null; p.vx = 0.0; p.vz = 0.0; loseBall(p, 0, 0)   # v308: se electrocuta parado, no se cae
+				else: p.stun = maxf(p.stun, 1.6 * e.S); p.act = null; p.vx = 0.0; p.vz = 0.0; loseBall(p, 0, 0); p.rayoT = 1   # v308: se electrocuta parado, no se cae (ver RAYO_TUMBA)
 				p.elecT = maxf(or0(p.elecT), p.stun if not p.gk else 1.8); popText("¡Rayo!", p.x, 2.8, p.z, "#bff6ff", 22)
 			continue
 		if e.type == "glove":
@@ -2051,7 +2408,9 @@ func updatePowers(dt: float) -> void:
 				e.hit = true; var d := dirOf(e.team)
 				if e.tgt:
 					var pp = e.tgt
-					if knock(pp, d, rand(-.4, .4), 17 * e.S, 1.6): launch(pp, 6)
+					if knock(pp, d, rand(-.4, .4), 17 * e.S, 1.6):
+						if pp.gk: launch(pp, 6)
+						else: volado(pp, d, rand(-.4, .4), "puno", .85 + .15 * e.S)
 					burst(pp.x, 1.5, pp.z, 0xffe14d, 22, 9)
 				ringFx(tx, tz, 3, 0xffe14d, .3); shakeAmt = maxf(shakeAmt, .8); hitstop = .09; psfx("punetazo"); sfx("hit")
 			if e.hit:
@@ -2102,13 +2461,18 @@ func updatePowers(dt: float) -> void:
 						e.caught[p] = -99.0
 						var ox := cos(a); var oz := sin(a); var tx := -sin(a); var tz := cos(a)   # hacia afuera + en el sentido del giro
 						var lx := ox * .7 + tx * .7; var lz := oz * .7 + tz * .7; var l := hypot(lx, lz)
-						knock(p, lx / l, lz / l, 6.5, 1.6); launch(p, 9); p.aireLibre = 1; psfx("tornado_lanza")
+						knock(p, lx / l, lz / l, 6.5, 1.6); psfx("tornado_lanza")
+						if p.gk: launch(p, 9); p.aireLibre = 1
+						else: volado(p, lx, lz, "trapo", 1.1)
 			if not ball.owner and not ball.gk and hypot(ball.x - e.x, ball.z - e.z) < e.r:
 				var a2 := atan2(ball.z - e.z, ball.x - e.x) + 1.4; ball.vx = cos(a2) * 8; ball.vz = sin(a2) * 8; ball.vy = maxf(ball.vy, 4)
 			if e.fase == 2 and e.esc <= 0.0:
 				e.done = true; vxRemove(e.mesh)
 				for p in e.caught:   # si alguien seguía girando adentro, cae
-					if e.caught[p] >= 0: e.caught[p] = -99.0; launch(p, 3)
+					if e.caught[p] >= 0:
+						e.caught[p] = -99.0
+						if p.gk or p.flyY < 3.0: launch(p, 3)
+						else: volado(p, p.x - e.x, p.z - e.z, "trapo", .7)
 		if e.type == "meteor":
 			e.t += dt; var k2 := minf(1, e.t / e.dur)
 			_fx("vx_meteor", [e, k2, dt])
@@ -2120,7 +2484,9 @@ func meteorImpact(e) -> void:
 		var dd := hypot(p.x - e.x, p.z - e.z)
 		if dd > r: continue
 		var l := dd if dd else 1.0
-		if knock(p, (p.x - e.x) / l, (p.z - e.z) / l, (8 if p.gk else 16) * e.S, (2 if p.gk else 1.8) * e.S): launch(p, 7 if p.gk else 12)
+		if knock(p, (p.x - e.x) / l, (p.z - e.z) / l, (8 if p.gk else 16) * e.S, (2 if p.gk else 1.8) * e.S):
+			if p.gk: launch(p, 7)
+			else: explotado(p, p.x - e.x, p.z - e.z, dd / r, 1.0 + .15 * e.S)
 	if not ball.owner and not ball.gk and hypot(ball.x - e.x, ball.z - e.z) < r:
 		var dd2 := hypot(ball.x - e.x, ball.z - e.z); if dd2 == 0: dd2 = 1
 		ball.vx = (ball.x - e.x) / dd2 * 15; ball.vz = (ball.z - e.z) / dd2 * 15; ball.vy = 10.0; ball.tried = [false, false]
@@ -2135,7 +2501,9 @@ func updatePowers2(dt: float) -> void:
 				if along > 0 and along < minf(front, e.len) and side < e.w:
 					e.hit.append(p)
 					if p.frozen > 0: continue
-					if knock(p, e.dx, e.dz, (7.0 if p.gk else 13.0) * e.S, .6 if p.gk else .9): launch(p, 2 if p.gk else 4)
+					if knock(p, e.dx, e.dz, (7.0 if p.gk else 13.0) * e.S, .6 if p.gk else .9):
+						if p.gk: launch(p, 2)
+						else: volado(p, e.dx, e.dz, "soplo", 1.0 + .15 * e.S)
 			if not e.ballHit and not ball.gk:
 				var rx2: float = ball.x - e.ox; var rz2: float = ball.z - e.oz; var al2: float = rx2 * e.dx + rz2 * e.dz; var sd2 := absf(-rx2 * e.dz + rz2 * e.dx)
 				if al2 > 0 and al2 < minf(front, e.len) and sd2 < e.w + .5:
@@ -2173,7 +2541,9 @@ func updatePowers2(dt: float) -> void:
 				if p.team == e.team or e.hit.has(p) or p.star > 0: continue
 				if hypot(p.x - e.x, p.z - e.z) < e.r + .5:
 					e.hit.append(p); var sp := hypot(e.vx, e.vz); if sp == 0: sp = 1
-					if knock(p, e.vx / sp, e.vz / sp, (9.0 if p.gk else 15.0) * e.S, 1.4 if p.gk else 1.6): launch(p, 4 if p.gk else 7)
+					if knock(p, e.vx / sp, e.vz / sp, (9.0 if p.gk else 15.0) * e.S, 1.4 if p.gk else 1.6):
+						if p.gk: launch(p, 4)
+						else: volado(p, e.vx, e.vz, "panza", .85 + .25 * e.S)
 					burst(p.x, 1, p.z, 0xffcc66, 14, 7); popText("¡Ouch!", p.x, 2.6, p.z, "#ffcc66", 18); sfx("hit"); hitstop = maxf(hitstop, .04)
 			if not ball.owner and not ball.gk and hypot(ball.x - e.x, ball.z - e.z) < e.r + .4 and ball.y < 1.6:
 				var sp2 := hypot(e.vx, e.vz); if sp2 == 0: sp2 = 1
@@ -2194,7 +2564,9 @@ func explode(e: Dictionary) -> void:
 		if dd > r: continue
 		var l := dd if dd else 1.0
 		var fs: float = e.get("S", 1.0)   # nivel: empuja más fuerte y aturde más
-		if knock(p, (p.x - e.x) / l, (p.z - e.z) / l, (6 if p.gk else 13) * fs, (1.5 if p.gk else 1.2) * fs): launch(p, 5 if p.gk else 9)
+		if knock(p, (p.x - e.x) / l, (p.z - e.z) / l, (6 if p.gk else 13) * fs, (1.5 if p.gk else 1.2) * fs):
+			if p.gk: launch(p, 5)
+			else: explotado(p, p.x - e.x, p.z - e.z, dd / r, .8 + .2 * fs)
 	if not ball.owner and not ball.gk:
 		var dd2 := hypot(ball.x - e.x, ball.z - e.z)
 		if dd2 < r:

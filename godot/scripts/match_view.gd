@@ -48,7 +48,9 @@ var gente: Gente
 var amb: Ambient
 
 var mira_on := true
+func _exit_tree() -> void: get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP   # los menús están hechos para 16:9
 func _ready() -> void:
+	get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND   # v362: el partido llena la pantalla en celulares anchos y tabletas (sin franjas)
 	Loco.limpiar()
 	mira_on = int(Partida.datos().get("aj", {}).get("graficos", 2)) > 0
 	arena = Arena.new(); add_child(arena); arena.setup(arena_name, OS.get_environment("ATARDECER") == "")
@@ -73,6 +75,8 @@ func _ready() -> void:
 		for a in nets.antorchas.slice(0, 4): tv.append(Vector4(a.x, a.y, a.z, 0.35))
 		arena.pasto_mat.set_shader_parameter("tor", tv); arena.pasto_mat.set_shader_parameter("tor_n", tv.size())
 	pv = PowerView.new(); pv.arena = arena; pv.mv = self; pv.mfx = mfx; pv.sim = sim; add_child(pv); pv.calienta()
+	mfx.golpe_cb = func(q: Vector3, big: bool, _c: Color):
+		var b_ = sim.ball; var v_ := Vector3(b_.vx, b_.vy, b_.vz); pv.impacto(q, -v_, v_, 3 if b_.super else (2 if big else 0))
 	sim.fx = self
 	# v326: nivel de cada poder del mazo (se mejoran igual que los titanes, guardado en Partida.nivel). El rival usa
 	# el nivel promedio de tus poderes para que sea parejo.
@@ -102,7 +106,7 @@ func _ready() -> void:
 		titans[p] = t
 		sombras[p] = _sombra()
 		t.play("gk_base" if p.gk else "idle", 0.0)
-		if p.gk: gk2s[p] = GK2.new(t, sim)
+		if p.gk: gk2s[p] = GK2.new(t, sim); gk2s[p].cae_cb = func(q: Vector3, d: Vector3, fz: float): pv.caida_pasto(q.x, q.z, d, fz)
 	_make_ball(); _make_ring()
 	cam = Camera3D.new(); add_child(cam); cam.fov = 34; cam.near = 1.5; cam.far = 1000.0; cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	_make_ui()
@@ -156,7 +160,7 @@ func _make_ball() -> void:
 	var tm := StandardMaterial3D.new(); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.vertex_color_use_as_albedo = true; tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; tm.cull_mode = BaseMaterial3D.CULL_DISABLED; tm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; ball_trail.material_override = tm; add_child(ball_trail)
 func squash(v) -> void: ball_sq = maxf(ball_sq, float(v))
-func bounce(x, z) -> void: mfx.dust(x, z); audio.sfx("bounce")
+func bounce(x, z) -> void: pv.caida_pasto(float(x), float(z), Vector3.ZERO, clampf(absf(_bv0.y) / 16.0, 0.0, .45)); audio.sfx("bounce")
 # estela del balón (ballFx de la web): aparece con la velocidad; súper = más ancha y blanca, potente = borde amarillo
 func _ball_fx(dt: float) -> void:
 	var b = sim.ball; var P := ball_mesh.position
@@ -259,7 +263,7 @@ func _giros_caricatura(p, t: Titan, dt: float) -> void:
 	if p.slip > 0 and p._slipT and T - float(p._slipT) < .55:
 		t.rotation.y += (T - float(p._slipT)) * 18.0
 	# estrellitas
-	var mareado: bool = p.spinT > 0 or (p.stun > .35 and p.flyY <= .05 and not p.gk)
+	var mareado: bool = p.spinT > 0 or (p.stun > .35 and p.flyY <= .05 and not p.gk and not (p.tumb > 0))
 	var e: Node3D = estrellas.get(p)
 	if mareado and e == null:
 		e = Node3D.new(); add_child(e); estrellas[p] = e
@@ -529,6 +533,7 @@ func _keys() -> void:
 	if joy_touch >= 0: return
 	var v := Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
 	if v.length() > 0: v = v.normalized()
+	if prueba_joy is Vector2: v = prueba_joy
 	sim.joy.x = v.x; sim.joy.y = v.y
 
 # ---------- cada cuadro ----------
@@ -539,17 +544,20 @@ func _process(dt: float) -> void:
 	_btns_upd()
 	# v319: el público sube cuando alguien llega al área rival con el balón
 	# v319b: el público suena siempre parejo (sin subidas por jugada)
+	_bv0 = Vector3(sim.ball.vx, sim.ball.vy, sim.ball.vz) if not sim.ball.gk else _bv0
 	mfx.tick(dt, sim, sim.T, titans); mfx.arc_draw(sim, dt); pv.tick(dt); nets.step(dt); gente.tick(dt); amb.tick(dt)
 	_camera(dt)
-	var u = sim.user
+	var u = sim.ball.gk if sim.gkManejando(0) else sim.user   # v389: con el balón en las manos el "1" es el portero
+	_tiempo_gk()
 	ring.visible = u != null and sim.state == "play"
 	if not ring.visible: flecha.visible = false; carga.visible = false
 	marca.visible = ring.visible
 	marca_t += dt
 	if u:
+		if sim.gkManejando(0): ring.visible = false
 		ring.position = Vector3(u.x, .06, u.z)
 		var pul := 1.0 + sin(marca_t * 6.0) * .06; ring.scale = Vector3(pul, .05, pul)
-		flecha.visible = ring.visible and sim.ball.owner != u; flecha.position = Vector3(u.x, .07, u.z); flecha.rotation.y = float(u.face)
+		flecha.visible = ring.visible and sim.ball.owner != u and sim.ball.gk != u; flecha.position = Vector3(u.x, .07, u.z); flecha.rotation.y = float(u.face)
 		_arco_carga(u)
 		var tu: Titan = titans.get(u)
 		var alto: float = (Titan.CHAR_H.get(tu.id, 2.4) * Titan.CHAR_SCALE if tu else 2.6) + .75
@@ -612,7 +620,7 @@ func _sync(dt: float, first := false) -> void:
 			if absf(q.x - P.x) > 3.0 or absf(q.z - P.z) > 3.0: continue
 			for h in [.55, 1.05, 1.5]:
 				var Q := Vector3(q.x, q.flyY + h, q.z); var tt := (Q - C).dot(D)
-				if tt > 0 and tt < Lc - .3 and (C + D * tt).distance_to(Q) < .4: ball_ver.visible = true
+				if not b.gk and tt > 0 and tt < Lc - .3 and (C + D * tt).distance_to(Q) < .4: ball_ver.visible = true
 	var sp := Sim.hypot(b.vx, b.vz)
 	if sp > .1: ball_mesh.basis = Basis(Vector3(b.vz, 0, -b.vx).normalized(), sp / BALL_R * dt) * ball_mesh.basis.orthonormalized()
 	# v307: el balón se aplasta al patearlo y se estira al salir
@@ -621,11 +629,11 @@ func _sync(dt: float, first := false) -> void:
 	if ball_sq_t > 0:
 		ball_sq_t -= dt; var k: float = ball_sq_t / .16; var a: float = sin(k * PI) * .28
 		ball_mesh.basis = ball_mesh.basis.orthonormalized().scaled(Vector3(1.0 + a, 1.0 - a, 1.0 + a))
-	_ball_fx(dt)
+	_ball_fx(dt); pv.tiro_tick(b, dt)
 	for p in sim.players:
 		var t: Titan = titans[p]
 		# vuelo al ser derribado (en la web lo integra el dibujo)
-		if p.flyY > 0 or p.flyVy > 0:
+		if (p.flyY > 0 or p.flyVy > 0) and not (p.tumb > 0):
 			p.flyVy -= 34 * dt; p.flyY = maxf(0, p.flyY + p.flyVy * dt)
 			if p.flyY <= 0: p.flyVy = 0
 		var g: GK2 = gk2s.get(p)
@@ -634,23 +642,27 @@ func _sync(dt: float, first := false) -> void:
 			if t.congelado:
 				t.position = Vector3(p.x + g.off.x, p.flyY, p.z + g.off.z); _sombra_pos(p, t); continue
 		if g and g.anim(p, dt):
-			t.position = Vector3(p.x + g.off.x, p.flyY, p.z + g.off.z); t.rotation.y = p.face + g.off.y
+			t.position = Vector3(p.x + g.off.x, p.flyY, p.z + g.off.z); t.rotation.y = g.face + g.off.y
 			_sombra_pos(p, t)
+			if g.abz <= 0 and b.gk == p and p.distrib: ball_mesh.position = g.palma_bola(p); ball_ver.position = ball_mesh.position
+			if g.abz > 0 and b.gk == p: b.x = g.bola.x; b.y = g.bola.y; b.z = g.bola.z; ball_mesh.position = g.bola; ball_ver.position = g.bola   # v384: el balón va con las manos en el mismo cuadro
 			continue
 		t.position = Vector3(p.x, p.flyY, p.z)
 		_sombra_pos(p, t)
+		if float(p.aireLibre) > 0 and p.flyY > .6 and randf() < dt * 10.0: mfx.fb("onda", Vector3(p.x, p.flyY + 1.2, p.z), randf_range(3.0, 4.6), .3, {"ground": true, "tint": Color(.7, 1.0, 1.0)})   # v347: aros de viento al salir del tornado
 		if not t.congelado: t.rotation = Loco.orientar(self, p, t, dt)   # v333: congelado no gira
 		if not t.congelado: _giros_caricatura(p, t, dt)
 		_pose_fx(p, t, dt)
 		_anim(p, t)
 		t.hielo_upd(float(p.frozen) > 0, dt)
-		t.step(dt * (.06 if sim.hitstop > 0 else 1.0))   # v307: el golpe congela también los cuerpos
+		t.lead = wrapf(float(p.lead) + float(p.face) - t.rotation.y, -PI, PI) if not p.gk and not (p.stun > 0) and p.act == null else 0.0   # v356: la cabeza y los hombros voltean antes que las piernas
+		t.step(dt * ((.35 if t.cur.begins_with("c/") else .06) if sim.hitstop > 0 else 1.0))   # v307: el golpe congela también los cuerpos
 		# mira al balón: sin balón y sin estar haciendo una acción (en gráficos bajos se apaga)
 		var libre: bool = b.owner != p and p.windK == null and p.remK == null and not (p.kickT > 0) and p.act == null and not (p.stun > 0) and not (p.flyY > 0) and not (p.slip > 0) and not (p.spinT > 0) and not (p.react is String) and T >= t.lock_until
 		if mira_on: t.mirar(dt, Vector3(b.x, maxf(b.y, .35), b.z), libre and Sim.hypot(b.x - p.x, b.z - p.z) < 26.0)
 		t.brazo(dt, false)   # v308: ya no levanta el brazo para pedir el balón
 		# _pisadas(p, t)   # v313b: polvo de pisadas quitado (pedido)
-		audio.arrastre(p, t.global_position, Sim.hypot(p.vx, p.vz) if p.act == "slide" else 0.0)
+		audio.arrastre(p, t.global_position, Sim.hypot(p.vx, p.vz) if p.act == "slide" or (p.tumb > 0 and p._tuF == 1) else 0.0)
 
 # ---------- v313: golpecito de tierra en cada pisada ----------
 # Cada titán tiene 2 emisores chiquitos (uno por pie). Al apoyar un pie corriendo, sale una nube de partículas.
@@ -720,17 +732,16 @@ func derrape(p, t: Titan, yaw: float) -> void:
 	if t.has_anim("brake") and T >= t.lock_until:
 		var mt: Dictionary = t.meta("brake"); var k: float = mt.get("key", .35)
 		t.goA("brake", {"from": maxf(0, k - .2), "ts": 1.9, "lock": .3, "fade": .07, "restart": true}, T)
-	mfx.fb("polvo", Vector3(p.x + sin(yaw) * .5, .35, p.z + cos(yaw) * .5), 1.9, .45)
+	pv.caida_pasto(p.x + sin(yaw) * .5, p.z + cos(yaw) * .5, Vector3(sin(yaw), 0, cos(yaw)), .5)
 	if randf() < .5: audio.sfx("slide")
 func pasto(p) -> void:
-	var a := randf() * TAU
-	mfx.fb("polvo", Vector3(p.x + cos(a) * .3, .25, p.z + sin(a) * .3), .9 + randf() * .5, .4, {"tint": Color(.55, .85, .4)})
+	var a := randf() * TAU; pv.caida_pasto(p.x + cos(a) * .3, p.z + sin(a) * .3, Vector3.ZERO, 0.0)
 func barrida(p, inicio: bool) -> void:
 	if inicio:
-		mfx.fb("polvo", Vector3(p.x, .4, p.z), 2.2, .5)
+		pv.caida_pasto(p.x, p.z, Vector3(sin(p.face), 0, cos(p.face)), .8)
 		for i in 4: pasto(p)
 	else:
-		mfx.fb("polvo", Vector3(p.x + randf_range(-.3, .3), .3, p.z + randf_range(-.3, .3)), 1.2 + randf() * .5, .45)
+		if randf() < .5: pv.caida_pasto(p.x, p.z, Vector3(sin(p.face), 0, cos(p.face)), .1)
 		if randf() < .6: pasto(p)
 func humo(p, vx: float, vz: float) -> void:
 	return   # v322: sin estela de humo de color detrás de los jugadores (pedido)
@@ -758,9 +769,51 @@ func _anim(p, t: Titan) -> void:
 	var spd: float = Sim.hypot(p.vx, p.vz)
 	if T < t.lock_until and not p.gk and spd > 2.2 and SUELTA.has(t.cur) and t.ap.current_animation_position / maxf(t.ap.speed_scale, .01) > SUELTA[t.cur]:
 		t.lock_until = T; t.cur = ""   # v307: ya va corriendo: no seguir en una pose de estar parado (se veía deslizándose tieso)
+	_maniobra(p, t, spd)
 	if T >= t.lock_until: _loco(p, t, spd)
+# v356: arrancar, frenar, cortar y dar media vuelta. La simulación dice cuál y cuándo; aquí se escoge el lado y se empata con la carrera
+func _maniobra(p, t: Titan, sp: float) -> void:
+	if p.gk or not t.tiene_movs(): return
+	var en: bool = t.cur.begins_with("c/m_")
+	if p.mov:
+		if p._moE != p.movN:
+			p._moE = p.movN; p._arE = p.arrN; var k: String = p.mov.k; var esp: bool = float(p.mov.e) < 0.0 if k != "frena" else t.pie_delante() == 0
+			var cl := t.clip_caida("m_" + k, esp); var ts: float = t.ap.get_animation(cl).length / float(p.mov.dur)
+			t.goA(cl, {"from": 0.0, "ts": ts, "lock": float(p.mov.dur), "fade": .06, "restart": true}, T); t.lead = 0.0
+			if k != "corte" and float(p.mov.s0) > 5.5:
+				var g := t.global_position; pv.caida_pasto(g.x + sin(p.mov.d0) * .6, g.z + cos(p.mov.d0) * .6, Vector3(sin(p.mov.d0), 0, cos(p.mov.d0)), .25 if k == "vuelta" else .15)
+				if randf() < .5: audio.sfx("slide")
+		return
+	var libre: bool = not (p.stun > 0) and p.act == null and not (p.kickT > 0) and p.windK == null and p.remK == null and not (p.regT > 0) and not (p.slip > 0) and not (p.elecT > 0)
+	if en and t.cur.begins_with("c/m_arranca"):
+		if not libre or sp < .3 and t.ap.current_animation_position > .15: t.lock_until = T
+	elif en: t.lock_until = T   # se arrepintió o terminó: sale corriendo
+	if p._arE != p.arrN:
+		p._arE = p.arrN
+		if libre and (T >= t.lock_until or SUELTA.has(t.cur)) and sp < 4.0:
+			var ca := t.clip_caida("m_arranca", t.pie_delante() == 1); t.goA(ca, {"from": .03, "ts": 1.0, "lock": t.ap.get_animation(ca).length - .05, "fade": .09, "restart": true}, T)
 func ev(t: Titan, n: String, o: Dictionary) -> void:
 	o["restart"] = true; t.goA(n, o, T)
+# v348: la caída de una embestida, por tiempos: vuela rasante, pega el pecho, se arrastra, caen las piernas, queda rendido y se levanta
+func _tumbo(p, t: Titan) -> void:
+	var gp := t.global_position; var ps: float = _peso_en(gp); var grande: bool = Titan.group_of(t.id) in ["gra", "atl"]; var q := String(p.tumQ)
+	var cl: String = "%s%d" % [q, int(p.tumV) + 1]; var esp: bool = p.tumM == 1; var suave: bool = q in ["senton", "rodillas", "resbalon"]; var duro: float = float({"bomba": 1.5, "bombae": 1.5, "trapo": 1.5, "puno": 1.5, "alto": 1.8, "altoe": 1.8, "aplasta": 1.7, "rebote": 1.2, "rebotee": 1.2}.get(q, 1.0))
+	if p._tuE != p.tumN:
+		p._tuE = p.tumN; p._tuF = 0; p._tu2 = 0; p._flyE = 0; p._trE = 0
+		ev(t, t.clip_caida(cl, esp), {"from": .0, "ts": 1.0, "lock": 9.0, "fade": .07 if q.begins_with("muro") else .06}); return
+	if p._tuF == 0 and p.tumT >= float(p.tumC.ta):   # el cuerpo al piso
+		p._tuF = 1; audio.caida(gp, ps, .8 if suave else 1.4); sim.shakeAmt = maxf(sim.shakeAmt, (.12 if suave else .26) * ps * duro); pv.tumbo(p, ps * (.6 if suave else 1.0) * duro)
+	if p._tu2 == 0 and p.tumC.has("ta2") and p.tumT >= float(p.tumC.ta2):   # v354: segundo azote del rebote
+		p._tu2 = 1; audio.caida(gp, ps, 1.1); sim.shakeAmt = maxf(sim.shakeAmt, .2 * ps); pv.tumbo(p, ps * .9)
+	if p._tuF == 1 and p.tumT >= float(p.tumC.tp) and not suave:   # la última pierna azota
+		p._tuF = 2; audio.caida(gp, ps * .8, .7 if grande else .35); pv.tumbo_piernas(p, ps)
+		if grande: sim.shakeAmt = maxf(sim.shakeAmt, .12 * ps)
+	if p.tumL > 0 and p._tuF < 3:   # la levantada empieza justo en la pose en que quedó
+		p._tuF = 3; ev(t, t.clip_caida(cl + "_l", esp), {"from": .0, "ts": Sim.TUM_LEV, "lock": 9.0, "fade": 0.0})
+	t.respira = p._tuF == 2
+	t.lock_until = T + .05
+func estampa(x, z, nx, nz) -> void:   # un titán se estampó en el muro
+	var P := Vector3(x, 1.4, z); arena.muro_golpe(P); pv.estalla(P - Vector3(nx, 0, nz) * .4, -Vector3(nx, 0, nz), 2)
 func _side(p, dz: float, dx := 0.0) -> String:
 	return "r" if -cos(p.face) * dx + sin(p.face) * dz > 0 else "l"
 func _hit_side(p) -> String:
@@ -771,11 +824,12 @@ func _hit_side(p) -> String:
 	return "hitp_izq" if l > 0 else "hitp_der"
 func _events(p, t: Titan) -> void:
 	var b = sim.ball; var M := func(n): return t.meta(n)
+	if p.tumb > 0 and t.has_anim("c/embiste"): _tumbo(p, t); return
 	if (p.flyVy > 0 or p.flyY > .05) and not p._flyE: p._flyE = 1; ev(t, "fly_back", {"from": .25, "ts": 1.25, "lock": 1.1, "fade": .08}); t.rebote_armar(); return
 	# v343: cae pesado: azota, se queda tendido un momento y luego se levanta
 	if p._flyE == 1 and not (p.flyY > .02) and not (p.flyVy > 0):
 		p._flyE = 2; p._tendT = T; p._tend = 0.0; var gp := t.global_position; p.vx *= .5; p.vz *= .5; t.ap.speed_scale = 2.2; t.lock_until = T + .8
-		audio.caida(gp, _peso_en(gp), 1.4); t.aterriza(1.5); mfx.dust(gp.x, gp.z); mfx.fb("polvo", gp + Vector3(0, .3, 0), 2.4, .5); pv.terrones(gp.x, gp.z, .5, 5, 4.0, 2.5)
+		audio.caida(gp, _peso_en(gp), 1.4); t.aterriza(1.5); pv.nube_tierra(gp + Vector3(0, .35, 0), 4.6, .8); pv.terrones(gp.x, gp.z, .5, 5, 4.0, 2.5)
 		sim.shakeAmt = maxf(sim.shakeAmt, .22 * _peso_en(gp)); return
 	if p._flyE == 2:
 		if t.tendido() and not p._tend: p._tend = T
@@ -800,7 +854,7 @@ func _events(p, t: Titan) -> void:
 		return
 	if p.slip > 0 and not p._slipE:
 		p._slipE = 1; p._slipT = T; var n := "trip" if randf() < .5 else "stumble"; p._fallF = 1 if n == "trip" else 0
-		if n == "trip": audio.caida(t.global_position, _peso_en(t.global_position), .8); t.aterriza(.6); mfx.dust(t.global_position.x, t.global_position.z)
+		if n == "trip": audio.caida(t.global_position, _peso_en(t.global_position), .8); t.aterriza(.6); pv.caida_pasto(t.global_position.x, t.global_position.z, Vector3.ZERO, .8)
 		ev(t, n, {"ts": 1.3, "lock": 1.0, "fade": .08}); return
 	if p.slip > 0 and p._fallF == 1 and T - p._slipT > 1.1 and t.has_anim("fallen"): p._fallF = 2; ev(t, "fallen", {"fade": .2, "lock": .3})
 	if not (p.slip > 0) and p._slipE:
@@ -831,6 +885,7 @@ func _events(p, t: Titan) -> void:
 		p._slE = 0
 		if p.recover > 0 and t.has_anim("getup"):   # v307: se levanta de la barrida y ya sale corriendo
 			var gr: float = p.recover; ev(t, "getup", {"from": 1.35, "ts": clampf(2.0 / maxf(gr, .25), 2.2, 4.2), "lock": gr, "fade": .12}); return
+	if p.act == "body" and not p._bdE and t.has_anim("c/embiste"): p._bdE = 1; ev(t, "c/embiste", {"from": .0, "ts": 1.2, "lock": .52, "fade": .05}); return
 	if p.act == "body" and not p._bdE: p._bdE = 1; ev(t, "tackle2", {"from": .2, "ts": 1.8, "lock": .4, "fade": .05}); return
 	if p.act != "body": p._bdE = 0
 	if not b.owner and not b.gk and Sim.hypot(b.x - p.x, b.z - p.z) < 3: p._rcvY = b.y
@@ -927,7 +982,11 @@ func _loco(p, t: Titan, sp: float) -> void:
 		n = Loco.anim_dir(p); ts = clampf(sp / 5.0, .8, 1.6)
 	else:
 		var r: float = sp / (Sim.RUN * (p.spdMul if p.spdMul else 1.0))
-		n = ("trot" if r < .6 else ("jog" if r < .9 else "sprint")) if Titan.group_of(t.id) == "peq" else ("jog" if r < .67 else "sprint")
+		# v358: el que arranca a correr sostiene la carrera (antes cambiaba de marcha cada 0.4 s y se veía nervioso)
+		if t.corre: t.corre = r > .50 or (T - t.corre_t < .55 and r > .34)
+		elif r > .74: t.corre = true; t.corre_t = T
+		n = "sprint" if t.corre else ("trot" if r < .6 and Titan.group_of(t.id) == "peq" else "jog")
+	if sp < .7: t.corre = false
 	if not t.has_anim(n): n = "idle"
 	var nat := func(k: String) -> float:
 		var mt: Dictionary = t.meta(k)
@@ -935,14 +994,17 @@ func _loco(p, t: Titan, sp: float) -> void:
 		var hh: float = t.hips_rest.y * t.model.scale.y / 1.0
 		return maxf(.5, Sim.hypot(mt.root[0], mt.root[1]) / mt.dur * hh)
 	if n in LOCO: ts = clampf(sp / nat.call(n) * (1.0 if t.meta(n).has("uth") else float(PASO.get(Titan.group_of(t.id) + " " + n, 1.0))), .6, 1.4)   # v312: tope 1.4 (antes 2.4): piernas menos aceleradas   # v307: pie plantado (medido)
+	if n in LOCO and not t.prop.has(n): ts = t.ritmo(n, sp)   # v362
 	var from := -1.0; var fade := .14
 	if n in DIRS or t.cur in DIRS: fade = .2
 	if n in LOCO and t.cur in LOCO and t.cur != n:
 		var pl: float = t.ap.current_animation_length; from = fmod(t.ap.current_animation_position, pl) / pl * t.ap.get_animation(n).length; fade = .22
+	if t.cur.begins_with("c/m_") and n in LOCO: from = t.fase_como(n); fade = .12   # v356: entra a la carrera en el paso en que quedó
 	if t.cur != n:
 		var o := {"fade": .25 if n == "idle" else fade}
 		if from >= 0: o["from"] = from
 		t.goA(n, o, T)
+	if n in LOCO: ts *= t.cadencia()
 	t.ap.speed_scale = ts
 
 var lead_x := 0.0
@@ -1045,7 +1107,7 @@ func vx(n: String, a: Array):
 		"bolt":
 			pv.rayo3d(a[0], a[1])   # v322: rayo 3D con ramas que parpadea
 			mfx.fb("onda", Vector3(a[0], .12, a[1]), 3.4, .4, {"ground": true}); mfx.fb("impacto", Vector3(a[0], 1.6, a[1]), 3.0, .25, {"tint": Color("#bff6ff")})
-			pv.scorch_star(a[0], a[1], 1.5, 6.0, 7, Color(.55, .9, 1.0), 9)
+			pv.rayo_marca(a[0], a[1])   # v346: sin estrella; ramas quemadas
 			return null
 		"ice_zone": return pv.ice_zone(a[0], a[1], a[2])
 		"freeze": pv.freeze(a[0], a[1]); return null
@@ -1086,10 +1148,24 @@ func sky_flash(a = null) -> void: pv.sky(float(a) if a != null else .2)
 func burst(x, y, z, col, n = 6, s = 3.0) -> void: _marca(x, y, z); pv.burst(x, y, z, col, n, s)
 func ring_fx(x, z, r, col, d) -> void:
 	mfx.fb("onda", Vector3(x, .08, z), float(r) * 2.0, float(d) + .1, {"ground": true, "tint": Color.hex((int(col) << 8) | 0xff)})
+# v389: aro bajo el portero que se va vaciando: el tiempo que queda para sacar
+var gk_aro: MeshInstance3D; var gk_aro_m: ShaderMaterial
+func _tiempo_gk() -> void:
+	var k = sim.ball.gk; var on: bool = sim.gkManejando(0) and sim.state == "play" and not k.distrib
+	if not gk_aro:
+		if not on: return
+		gk_aro_m = ShaderMaterial.new(); gk_aro_m.shader = load("res://shaders/aro_tiempo.gdshader"); gk_aro_m.render_priority = 3; var q := QuadMesh.new(); q.size = Vector2(3.5, 3.5); q.orientation = PlaneMesh.FACE_Y
+		gk_aro = MeshInstance3D.new(); gk_aro.mesh = q; gk_aro.material_override = gk_aro_m; gk_aro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(gk_aro)
+	gk_aro.visible = on
+	if on: gk_aro.position = Vector3(k.x, .075, k.z); gk_aro_m.set_shader_parameter("queda", clampf(float(k.hold) / Sim.GK_PASEO, 0.0, 1.0)); gk_aro_m.set_shader_parameter("t", marca_t)
+var prueba_joy = null   # solo para grabar pruebas
+var _bv0 := Vector3.ZERO   # velocidad del balón en el cuadro anterior
 func fb(k, p = null, size = 2.0, b = null) -> void:
-	if p is Vector3: mfx.fb(str(k), p, float(size), .35)
+	if p is Vector3 and k == "impacto":   # v388: golpe del balón: por dónde venía y a dónde salió
+		var b_ = sim.ball; var sz := float(size); pv.impacto(p, _bv0, Vector3(b_.vx, b_.vy, b_.vz) if not b_.gk else Vector3.ZERO, 3 if sz >= 3.0 else (2 if sz >= 1.9 else (1 if sz >= 1.2 else 0)))
+	elif p is Vector3: mfx.fb(str(k), p, float(size), .35)
 	elif p != null and k is String: mfx.fb(k, Vector3(p.x, 1.3, p.z), float(size), .4)
-func dust(x, z) -> void: mfx.dust(x, z)
+func dust(x, z) -> void: pv.caida_pasto(float(x), float(z), Vector3.ZERO, .15)
 func arc_fx(u, on) -> void:
 	mfx.arc_on(u, bool(on))
 	if on and u.team == 0: audio.play_file("super_lenta", .9); audio.play_file("super_carga", .75)
@@ -1100,21 +1176,26 @@ func gk_arc_fx(k, zn) -> void:
 	mfx.arc_on(k, false)
 	pass   # v319b: sin letreros de "¡Atajado!/¡Casi!/¡No!"
 func zap(x, y, z) -> void:   # v321: choque del balón con la valla: chispas y golpe seco (antes sonaba eléctrico)
-	var P := Vector3(x, y, z); arena.muro_golpe(P); mfx.fb("chispas", P, 2.6, .4); pv.burst(x, maxf(float(y), .5), z, 0xffe08a, 12, 7)
+	var P := Vector3(x, y, z); arena.muro_golpe(P); pv.impacto(P, _bv0, Vector3(sim.ball.vx, sim.ball.vy, sim.ball.vz), 1, Color(.80, .94, 1.0))
 	var b = sim.ball; audio.sfx("wall", P, clampf(Vector3(b.vx, b.vy, b.vz).length() / 18.0, .5, 1.4))
-func golpe(x, z, dx, dz, fz, fuego) -> void: pv.golpe(float(x), float(z), float(dx), float(dz), float(fz), bool(fuego))
+func golpe(x, z, dx, dz, fz, nivel, y = 1.15) -> void: pv.golpe(float(x), float(z), float(dx), float(dz), float(fz), int(nivel), float(y))
 func raya(p) -> void: pv.raya(p)
+func shot_scar(x, z, dx, dz, sup) -> void: pv.tiro_marca(float(x), float(z), float(dx), float(dz), bool(sup))
 func regate_fx(p) -> void:
 	p.regCD0 = sim.T
 	for i in 3: pasto(p)
-func land(x, z, iv) -> void: mfx.fb("polvo", Vector3(x, .4, z), 1.8, .5)
+func land(x, z, iv) -> void: pv.caida_pasto(float(x), float(z), Vector3.ZERO, .6)
 func hand_pos(k, which):
 	var t: Titan = titans.get(k)
 	if not t: return null
 	var bn := "RightHand" if which == "r" else ("LeftHand" if which == "l" else "")
 	if bn == "":
+		var g: GK2 = gk2s.get(k)
+		if g and g.abz > .001 and g.on: return g.bola
+		if g and g.on and k.distrib: return g.palma_bola(k)
 		var a := t.skel.get_bone_global_pose(t.skel.find_bone("LeftHand")).origin; var c := t.skel.get_bone_global_pose(t.skel.find_bone("RightHand")).origin
 		return t.skel.global_transform * ((a + c) / 2)
+	if bn == "RightHand" and gk2s.has(k) and gk2s[k].on: return gk2s[k].palma_bola(k)
 	return t.skel.global_transform * t.skel.get_bone_global_pose(t.skel.find_bone(bn)).origin
 
 

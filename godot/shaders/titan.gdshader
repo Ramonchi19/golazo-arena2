@@ -34,11 +34,12 @@ vec3 pl_sum(vec3 p, vec3 n){ vec3 s = vec3(0.0); for (int i = 0; i < 8; i++){ if
 varying vec3 plv;
 varying vec3 vkp;
 varying vec3 vkn;
+varying float vliso;   // v361: 1 = normal, .5 = orilla del short (sin número), 0 = forro de la cintura
 varying vec3 wn;
 
 void vertex() {
 	// posición de reposo (antes de la animación) guardada en CUSTOM0: el uniforme se proyecta sobre el reposo, como en la web
-	vkp = CUSTOM0.xyz; vkn = vec3(0.0, 0.0, CUSTOM0.w);
+	vliso = COLOR.a; vkp = CUSTOM0.xyz; vkn = vec3(0.0, 0.0, CUSTOM0.w);
 	wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	plv = pl_sum((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(wn));
 }
@@ -58,7 +59,7 @@ void fragment() {
 			float lum = pow(max(dot(c, vec3(0.299, 0.587, 0.114)), 0.0), 0.4545);
 			float shd = km.r > 0.5 ? clamp(lum / kit_ref, 0.5, 1.3) : clamp(lum / 0.88, 0.5, 1.15);
 			vec3 col;
-			if (vkp.y < kit_box.z) { col = vkp.y > kit_knee ? kit_short : kit_sock; }
+			if (vkp.y < kit_box.z || (vliso < 0.75 && km.r > 0.5)) { col = vkp.y > kit_knee ? kit_short : kit_sock; }
 			else {
 				float u = clamp((vkp.x - kit_box.x) / (kit_box.y - kit_box.x), 0.0, 1.0);
 				float v = clamp((vkp.y - kit_box.z) / (kit_box.w - kit_box.z), 0.0, 1.0);
@@ -89,7 +90,7 @@ void fragment() {
 	lit *= mix(shade, 1.1, smoothstep(0.3, 0.8, w));
 	lit += vec3(1.0, 0.97, 0.9) * pow(max(dot(Nv, normalize(key + V)), 0.0), 90.0) * spec;
 	float fr = 1.0 - clamp(dot(Nv, V), 0.0, 1.0);
-	lit += rim_col * rim * pow(fr, 3.0);
+	lit += rim_col * rim * smoothstep(0.0, 0.4, vliso) * pow(fr, 3.0);
 	if (hielo > 0.0) {
 		float lu = dot(lit, vec3(0.299, 0.587, 0.114));
 		lit = mix(lit, mix(vec3(0.38, 0.66, 0.92), vec3(0.9, 0.97, 1.0), smoothstep(0.05, 0.8, lu)), hielo);

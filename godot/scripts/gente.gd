@@ -4,8 +4,13 @@ class_name Gente extends Node3D
 # Datos convertidos de la web en arenas/gente/ (<especie>.vat = texturas A/B + malla; gente.json = clips, especies y lugares).
 
 const MIX := {"vikingo": 1.0, "gnomo": 1.0, "hongoA": 1.1, "hongoR": 1.1, "esqueleto": .9, "goblin": 1.0}
-const SIZE := {"gnomo": .86, "goblin": .95, "hongoR": 1.0, "hongoA": 1.06, "esqueleto": 1.12, "vikingo": 1.2}
+const SIZE := {"gnomo": .86, "goblin": 1.18, "hongoR": 1.0, "hongoA": 1.06, "esqueleto": 1.40, "vikingo": 1.2}
 const SC := 1.35
+const COPIA := {"bosque": 16, "desierto": 45, "leyendas": 29, "mansion": 30, "playa": 33, "pueblo": 17, "tundra": 47, "volcan": 34}   # v373: textura del hongoA de cada arena (la siguiente es hongoR, luego esqueleto y goblin): gorros a tono con su bioma
+static func textura(ar: Arena, s: Dictionary) -> Texture2D:
+	if s.has("gorro"): return load(s.gorro)
+	if COPIA.has(ar.arena_name) and s.name.begins_with("hongo"): return load("res://arenas/%s_%d.png" % [ar.arena_name, COPIA[ar.arena_name] + (0 if s.name == "hongoA" else 1)])
+	return load("res://arenas/gente/%s" % s.tex)
 var arena: Arena
 var T := 0.0
 var H: Array = []          # aficionados
@@ -35,7 +40,7 @@ void light(){ if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sc * si * max(dot(NORMA
 
 func _shader_fan() -> Shader:
 	var c := "shader_type spatial;\nrender_mode cull_disabled, specular_disabled, diffuse_lambert;\n" + VAT + PAINT + LIGHT
-	c += "uniform sampler2D tex : source_color, filter_linear_mipmap;\nuniform float uJumpH = 0.32;\nuniform vec3 uJ0; uniform vec3 uJ1; uniform vec3 uSh0; uniform vec3 uSh1;\nvarying float vZone; varying float vTeam; varying vec3 wn;\n"
+	c += "uniform sampler2D tex : source_color, filter_linear_mipmap;\nuniform float uJumpH = 0.32; uniform float gz_sat = 1.0; uniform vec3 gz_ton : source_color = vec3(1.0);\nuniform vec3 uJ0; uniform vec3 uJ1; uniform vec3 uSh0; uniform vec3 uSh1;\nvarying float vZone; varying float vTeam; varying vec3 wn;\n"
 	c += """void vertex(){
 	vec4 an = INSTANCE_CUSTOM; float f = mod((uT * an.z + an.w) * uFps, an.y); float f0 = floor(f);
 	int vid = int(UV2.x + .5); int r0 = int(an.x + f0); int r1 = int(an.x + mod(f0 + 1.0, an.y));
@@ -52,6 +57,7 @@ void fragment(){
 	if (gzShirt(cg, vZone) > .5) tc = (t1 ? uJ1 : uJ0) * clamp(l * 1.15, .55, 1.15);
 	else if (gzShorts(cg, vZone) > .5) tc = (t1 ? uSh1 : uSh0) * clamp(.55 + l, .5, 1.0);
 	tc = min(gzToy(tc), vec3(.9)); tc = pow(max(tc, vec3(0.0)), vec3(2.2));
+	tc = mix(vec3(dot(tc, vec3(.3, .59, .11))), tc, gz_sat) * gz_ton;
 	ALBEDO = tc; vec3 n = normalize(wn); if (!FRONT_FACING) n = -n;
 	EMISSION = tc * mix(hg, hs, .5 * n.y + .5) * hi + tc * .1;
 }
@@ -67,7 +73,7 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 	for cl in m.clips: clip[cl.name] = cl
 	var lug: Array = m.lugares.get(str(arena_n), []).duplicate(true)
 	if lug.is_empty(): return
-	if ar.E.has("rehacer"): lug = ar.lugares_extra.duplicate()
+	if ar.E.has("rehacer") or ar.E.has("club") or ar.E.has("costa") or ar.E.has("colinas") or ar.E.has("templo") or ar.E.has("claro") or ar.E.has("plaza") or ar.E.has("fortaleza") or ar.E.has("coliseo"): lug = ar.lugares_extra.duplicate()
 	elif ar.E.has("estadio2") and OS.get_environment("SIN_E2") == "":
 		lug = ar.lugares_extra.duplicate()
 
@@ -80,7 +86,8 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 			var x := -Sim.L + 3.6
 			while x < Sim.L - 3.6:
 				lug.append([x, float(D.y), s * zc, 0.0 if s < 0 else PI]); x += 1.6
-	var allowed: Array = m.species.filter(func(s): return s.name != "esqueleto" or arena_n in [11, 12, 14, 13])
+	var allowed: Array = m.species.filter(func(s): return not (ar.E.get("sin_hongos", false) and s.name.begins_with("hongo")) and (s.name != "esqueleto" or arena_n in [10, 11, 12, 14, 13]))
+	if ar.E.has("gorro_extra"): var e2: Dictionary = allowed.filter(func(q): return q.name == "hongoR")[0].duplicate(); e2["gorro"] = ar.E.gorro_extra; e2["peso"] = .8; allowed.append(e2)   # tercer color de honguito
 	# lugares: hasta 3 aficionados por escalón (1 de cada 5 queda libre)
 	var pos := []
 	for q in lug:
@@ -92,7 +99,7 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 			pos.append({"x": q[0] + lx * (d + j), "y": q[1], "z": q[2] + lz * (d + j), "ry": q[3] + (randf() - .5) * .25})
 	count = pos.size()
 	var tot := 0.0; var cum := []
-	for s in allowed: tot += MIX.get(s.name, 1.0); cum.append(tot)
+	for s in allowed: tot += float(s.get("peso", .8 if ar.E.has("gorro_extra") and s.name.begins_with("hongo") else MIX.get(s.name, 1.0))); cum.append(tot)
 	var sh := _shader_fan(); var fps: float = m.fps
 	for s in allowed:
 		var bytes := FileAccess.get_file_as_bytes("res://arenas/gente/%s.vat" % s.name)
@@ -114,11 +121,12 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 		var mt := ShaderMaterial.new(); mt.shader = sh
 		mt.set_shader_parameter("tA", ImageTexture.create_from_image(ia)); mt.set_shader_parameter("tB", ImageTexture.create_from_image(ib))
 		mt.set_shader_parameter("uMin", Vector3(s.min[0], s.min[1], s.min[2])); mt.set_shader_parameter("uSc", Vector3(s.scale[0], s.scale[1], s.scale[2]))
-		mt.set_shader_parameter("uFps", fps); mt.set_shader_parameter("tex", load("res://arenas/gente/%s" % s.tex)); arena._light_params(mt); _penumbra(mt); mats.append(mt)
-		SP.append({"s": s, "mesh": am, "mat": mt, "list": []})
+		mt.set_shader_parameter("uFps", fps); mt.set_shader_parameter("tex", textura(ar, s)); arena._light_params(mt); _penumbra(mt); mats.append(mt)
+		for sec in 4: SP.append({"s": s, "mesh": am, "mat": mt, "list": []})   # v377: por cuartos de estadio, así la cámara no dibuja la gente que no ve
 	for p in pos:
 		var r := randf() * tot; var si := 0
 		while si < cum.size() - 1 and r >= cum[si]: si += 1
+		si = si * 4 + (1 if p.x > 0 else 0) + (2 if p.z > 0 else 0)
 		var sp: Dictionary = SP[si]; var rb := randf()
 		var h := {"sp": si, "k": sp.list.size(), "x": p.x, "y": p.y, "z": p.z, "ry": p.ry, "team": 0 if p.x < 0 else 1,
 			"base": "normal" if rb < .35 else ("manos" if rb < .65 else "brinquitos"), "cur": "", "until": 0.0,
@@ -131,7 +139,10 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 			mm.set_instance_transform(h.k, Transform3D(Basis(Vector3.UP, h.ry).scaled(Vector3.ONE * h.s), Vector3(h.x, h.y, h.z)))
 			mm.set_instance_color(h.k, Color(h.team, 0, 0, 1))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = sp.mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.custom_aabb = AABB(Vector3(-80, -10, -60), Vector3(160, 50, 120)); add_child(mi); sp.mm = mm
+		if arena.E.has("club") or ((arena.E.has("plaza") or arena.E.has("fortaleza") or arena.E.has("coliseo")) and SP.find(sp) / 4 % 2 == 1): mi.layers = 1 << 9   # v363: capa aparte para que el marcador no lo dibuje otra vez
+		var caja: AABB = AABB(Vector3(sp.list[0].x, sp.list[0].y, sp.list[0].z), Vector3.ZERO) if sp.list.size() > 0 else AABB()
+		for h in sp.list: caja = caja.expand(Vector3(h.x, h.y, h.z))
+		mi.custom_aabb = caja.grow(4.0); mi.visible = sp.list.size() > 0; add_child(mi); sp.mm = mm
 	_flags(); set_kits(kits)
 
 func set_kits(kits: Array) -> void:
@@ -221,5 +232,6 @@ func tick(dt: float) -> void:
 # público en penumbra (volcán): menos luz para que la cancha resalte
 func _penumbra(mt: ShaderMaterial) -> void:
 	var k: float = arena.E.get("gente_k", 1.0)
+	if arena.E.has("gente_sat"): mt.set_shader_parameter("gz_sat", float(arena.E.gente_sat)); mt.set_shader_parameter("gz_ton", Color(arena.E.get("gente_tono", "#ffffff")))   # v363: público a tono con la arena
 	if k == 1.0: return
 	mt.set_shader_parameter("hi", float(arena.prof.get("hem_i", 0.4)) * k); mt.set_shader_parameter("si", float(arena.prof.get("sun_i", 0.95)) * k)

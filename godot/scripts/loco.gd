@@ -50,7 +50,7 @@ static func orientar(mv, p, t: Titan, dt: float) -> Vector3:
 	# también cuenta como derrape un cambio de sentido de golpe (la velocidad real ya apunta muy distinto que la suavizada)
 	var giro := vs > SKID_V and sp > 1.0 and absf(angw(atan2(vx, vz) - atan2(nvx, nvz))) > 1.9
 	if giro: D.giro += 1
-	if not ocupado and s.skid <= 0.0 and s.skid_cd <= 0.0 and vs > SKID_V and (along < SKID_A or giro):
+	if p.gk and not ocupado and s.skid <= 0.0 and s.skid_cd <= 0.0 and vs > SKID_V and (along < SKID_A or giro):   # v356: los de campo ya frenan y voltean con sus maniobras
 		s.skid = 0.3; s.skid_cd = 0.9; s.skid_yaw = atan2(nvx, nvz); D.skid += 1
 		mv.derrape(p, t, s.skid_yaw)
 	if s.skid > 0.0:
@@ -70,7 +70,8 @@ static func orientar(mv, p, t: Titan, dt: float) -> Vector3:
 			if absf(angw(vyaw - byaw)) > MIRA_ANG:
 				target = byaw; s.mira = true; s.rel = angw(vyaw - byaw)
 	# ---- hacia dónde mira, con peso (no gira en seco) ----
-	if ocupado:   # v307: aun ocupado gira rápido pero sin saltar de un cuadro a otro (la barrida sí sale en seco)
+	if t.cur.begins_with("c/m_"): s.yaw = float(p.face); s.mira = false   # v356: la maniobra ya trae su giro
+	elif ocupado:   # v307: aun ocupado gira rápido pero sin saltar de un cuadro a otro (la barrida sí sale en seco)
 		if p.act != null: s.yaw = target
 		else: s.yaw = s.yaw + angw(target - s.yaw) * (1.0 - exp(-dt * 22.0))
 	else:

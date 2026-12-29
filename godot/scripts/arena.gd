@@ -98,13 +98,15 @@ void fragment(){
 
 # Noches de Strikers con referencias del usuario (17 nov): Volcán = cielo morado con estrellas, fuego naranja, pasto verde olivo cálido;
 # Mansión = cielo morado-azul con estrellas, luces blancas y lámparas verde agua, pasto verde menta claro
+# v381: césped con el tono medido en sus capturas (verde oliva que se tuesta a la orilla: seco_k); el dibujo es el mismo de siempre
 const VOLCAN_N := {"hs": 0xb070e0, "hg": 0x8a3a3a, "hem_i": 0.95, "sc": 0xffd8b0, "sun_i": 0.85, "sp": [-10, 70, -20],
 	"tint": [1.03, 1.0, 0.95], "sat": 1.04, "con": 0.28, "exp": 1.0, "bl": [0.8, 0.8], "vig": 0.6,
 	"cielo": ["#7a3fe0", "#935ef2", "#8c5bbe"], "niebla": "#5a2a50", "niebla_n": 110.0, "niebla_f": 320.0,
 	"grass_tint": [0.95, 1.18, 1.45], "grass_pale": "#738040", "grass_k": 0.72, "grass_cal": 0.72, "faroles": true, "estrellas": true, "sin_sol": true, "valla": "#ff7a2a", "fondo": [0.42, 0.24, 0.55],
 	"gradas_luz": "#c04cc0", "gradas_k": 0.45, "luz_baja": "#ff6a1a", "baja_k": 1.4, "reflectores": true, "humo": [150.0, 60.0, 118.0],
 	"nebulosa": ["#e48af0", "#3a4ee0", 1.0], "pantallas": "#c8301e", "patron": 1, "suelo": "#3a2a30", "bordo": "#c9c2c8", "rocas": "#b4a8bc", "gente_k": 0.72, "porteria": {"color": "#625670", "canto": "#b2a4ba", "brillo": "#ff7a30"},
-	"pasto": {"c_line": "#efeee2", "amb": "#ffe0c0", "amb_k": 0.56, "sol_k": 0.42, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#747e40", "desat_k": 0.22, "verde_g": 0.14, "emblema": "res://arenas/patron_volcan.png", "emb_k": 0.36, "borde_k": 0.5, "lava_k": 0.35, "lava_col": "#ff6a1e", "centro_k": 0.24, "esquina_k": 0.28, "rojo_k": 0.07, "poda_m": 4.0, "poda_k": 0.02, "brillo_col": "#c8f050", "brillo_k": 0.26, "grosor": Vector2(0.0006, 0.0009)}}
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#8d9d4f", "pasto_b": "#667238", "fibra_k": 0.46, "fibra_m": 4.0, "tono_k": 0.45, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.55, "filo_k": 0.0, "c_line": "#e6dcd6", "amb": "#ffe4cc", "amb_k": 0.42, "sol": "#fff2e2", "sol_k": 0.60, "emblema": "res://arenas/patron_volcan_seco.png", "seco_k": 0.90, "nieve_col": "#be9e50", "borde_k": 0.10, "esquina_k": 0.10, "centro_k": 0.0, "lava_k": 0.40, "lava_col": "#ff6a1e", "brillo_col": "#ffe0b0", "brillo_k": 0.03, "poda_k": 0.0, "grava_k": 0.0, "pozo_k": 0.0, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
+# v382: césped con el tono medido en sus capturas (azul verdoso que se aclara a menta: seco_k); los murciélagos son los mismos
 const MANSION_N := {"hs": 0x7a6ae0, "hg": 0x3a4a6a, "hem_i": 0.85, "sc": 0xeaf0ff, "sun_i": 0.8, "sp": [12, 72, -18],
 	"tint": [0.98, 1.0, 1.06], "sat": 1.1, "con": 0.14, "exp": 1.02, "bl": [0.65, 0.8], "vig": 0.55,
 	"cielo": ["#6f42ae", "#2f4da3", "#6866a9"], "niebla": "#4a3a8a", "niebla_n": 30.0, "niebla_f": 170.0,
@@ -112,7 +114,7 @@ const MANSION_N := {"hs": 0x7a6ae0, "hg": 0x3a4a6a, "hem_i": 0.85, "sc": 0xeaf0f
 	"gradas_luz": "#3fe0c8", "gradas_k": 0.95, "luz_baja": "#c040ff", "baja_k": 0.5, "reflectores": true,
 	"nebulosa": ["#c070f0", "#2e6cf0", 0.9], "patron": 3, "suelo": "#2a2238", "gente_k": 0.75, "estadio2": {"grada": "res://arenas/extra/grada_mansion.glb", "s": 13.0, "zf": 17.4, "dir": "res://arenas/extra/mansion/", "luz": 0.22, "tinte": {"luz": 0.3, "cla": "#a493cc", "osc": "#30263f", "glow_l0": 0.32, "glow_l1": 0.6, "glow_k": 2.0}}, "casa_tinte": {"keep_sat": 0.0, "mezcla": 0.8, "sat_gate": 0.0, "cla": "#a898cc", "osc": "#2e2540", "glow_l0": 0.6, "glow_l1": 0.8, "glow_k": 1.6, "luz": 0.28, "techo_k": 0.0}, "bordo": "#4a3c58",
 	"porteria": {"antorchas": false},
-	"pasto": {"c_line": "#eef0ea", "amb": "#c4d0e4", "amb_k": 0.5, "sol_k": 0.42, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#5f7a72", "cerca_k": 1.45, "lejos_k": 0.62, "emblema": "res://arenas/patron_mansion.png", "emb_k": 0.3, "borde_k": 0.35, "lava_k": 0.8, "lava_col": "#e040ff", "centro_k": 0.26, "esquina_k": 0.25, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.02, "brillo_col": "#a0f0e0", "brillo_k": 0.2, "grosor": Vector2(0.0006, 0.0009)}}
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#6c898d", "pasto_b": "#4a5f62", "fibra_k": 0.46, "fibra_m": 4.0, "tono_k": 0.45, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.55, "filo_k": 0.0, "c_line": "#f2f2f8", "amb": "#dce4f4", "amb_k": 0.42, "sol": "#f4f6ff", "sol_k": 0.60, "emblema": "res://arenas/patron_mansion_menta.png", "seco_k": 0.90, "nieve_col": "#9bb99c", "borde_k": 0.10, "esquina_k": 0.10, "centro_k": 0.0, "lava_k": 0.22, "lava_col": "#d860ff", "brillo_col": "#d0f0e8", "brillo_k": 0.03, "poda_k": 0.0, "grava_k": 0.0, "pozo_k": 0.0, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
 # Playa pirata con la referencia de Strikers que mandó el usuario (18 nov, estadio de la jungla de día):
 # cielo azul limpio con nubes, sol fuerte de mediodía, mucha luz de ambiente (sombras suaves), colores muy saturados, pasto lima claro
 const PLAYA_SOL := {"hs": 0xd6ecff, "hg": 0xb8c88a, "hem_i": 0.7, "sc": 0xfff4dc, "sun_i": 1.1, "sp": [18, 70, -14],
@@ -126,62 +128,69 @@ const DIA := {"hs": 0xd2e6ff, "hg": 0xb4c886, "hem_i": 0.68, "sc": 0xfff3e0, "su
 	"pasto": {"c_base": "#8fa248", "c_onda": "#73873a", "c_line": "#ebeedd", "amb": "#9aa6bc", "amb_k": 0.42, "sol_k": 0.68, "grano": 0.6, "diseno": 0.05, "pintada": "res://arenas/cancha_dia.png", "grosor": Vector2(0.0006, 0.0009)}}
 # Entrenamiento y Bosque (24 nov, referencia del usuario): mismo pasto verde medio con franjas a lo largo, marcos podados alrededor de las áreas,
 # bloques en las orillas, grava gris junto a la valla blanca-menta de ladrillos; Entrenamiento de día con un balón podado, Bosque de noche con una luna
-const CAMPO_D := {"hs": 0xd2e6ff, "hg": 0xb4c886, "hem_i": 0.66, "sc": 0xfff3e0, "sun_i": 0.92, "sp": [16, 58, -24],
-	"tint": [1.0, 1.0, 1.0], "sat": 1.04, "con": 0.08, "exp": 0.98, "bl": [0.45, 0.82], "vig": 0.2, "rimLin": [1.0, 0.97, 0.9], "rim_i": 0.42,
-	"cielo": ["#3f8ef0", "#7cbcf6", "#dcefff"], "niebla": "#d6eaf8", "valla": "#d6fff0", "patron": 2, "porteria": {"antorchas": false}, "suelo": "#e8f4e0", "suelo_tex": "res://arenas/hojas_tile.png",
-	"pasto": {"c_line": "#f4f4ec", "amb": "#c8d8ec", "amb_k": 0.5, "sol_k": 0.64, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#6aa83a", "emblema": "res://arenas/patron_campo.png", "emb_k": 0.4, "borde_k": 0.18, "lava_k": 0.0, "centro_k": 0.04, "esquina_k": 0.06, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.0, "brillo_col": "#d8f08a", "brillo_k": 0.08, "grava_col": "#c4c6c0", "grava_k": 0.85, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0006, 0.0009)}}
-const BOSQUE_N := {"hs": 0x5a68b0, "hg": 0x2e3c36, "hem_i": 0.5, "sc": 0xdde4ff, "sun_i": 0.55, "sp": [-14, 70, -26],
-	"tint": [0.96, 0.98, 1.07], "sat": 1.06, "con": 0.16, "exp": 1.0, "bl": [0.6, 0.78], "vig": 0.6,
-	"cielo": ["#0a0d2a", "#24245a", "#5b4a7e"], "niebla": "#262c4c", "niebla_n": 35.0, "niebla_f": 260.0,
-	"grass_tint": [0.95, 0.85, 0.7], "grass_pale": "#7d8646", "grass_k": 0.72, "grass_cal": 1.55, "faroles": true, "luna": true, "valla": "#a8ffe0", "patron": 2, "porteria": {"antorchas": true}, "suelo": "#5e6c6a", "suelo_tex": "res://arenas/hojas_tile.png", "ocultar": [["ffd2b0", 60.0]],
-	"pasto": {"c_line": "#ebeedd", "amb": "#8ea4d8", "amb_k": 0.5, "sol_k": 0.44, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#4c8648", "emblema": "res://arenas/patron_bosque.png", "emb_k": 0.42, "borde_k": 0.3, "lava_k": 0.0, "centro_k": 0.2, "esquina_k": 0.22, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.0, "brillo_col": "#9fd8ff", "brillo_k": 0.2, "grava_col": "#9aa4b4", "grava_k": 0.8, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0006, 0.0009)}}
+# v368: Entrenamiento = bloques de tierra y pasto y gradas de Tripo del usuario (scripts/colinas.gd), de día, tono de la jungla de día
+const CAMPO_D := {"hs": 0xd8e6ff, "hg": 0xd2b48c, "hem_i": 0.62, "sc": 0xfff0d8, "sun_i": 0.86, "sp": [-20, 58, -20],
+	"tint": [1.0, 1.0, 1.0], "sat": 1.0, "con": 0.12, "exp": 0.96, "bl": [0.2, 0.96], "vig": 0.28, "rimLin": [1.0, 0.96, 0.86], "rim_i": 0.40,
+	"cielo": ["#3f86dc", "#7ab4ee", "#d2e6f4"], "niebla": "#bcd6e8", "niebla_n": 130.0, "niebla_f": 520.0, "sin_sol": true,
+	"tierra_col": "#7a5230", "valla": "#dcecff", "patron": 0, "gente_k": 0.80, "gente_sat": 0.92, "gente_tono": "#fff6e6", "porteria": {"antorchas": false, "madera": true},
+	"colinas": {"tierra": "#b08a62", "verde": "#748c40", "sat_tierra": 0.74, "sat_madera": 0.70, "luz_t": 1.22, "copa": "#54863a", "copa2": "#6c9240"},
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#a4b858", "pasto_b": "#6e8a3c", "fibra_k": 0.40, "fibra_m": 4.0, "tono_k": 0.45, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.6, "filo_k": 0.0, "c_line": "#e2dac4", "amb": "#e6ecff", "amb_k": 0.34, "sol": "#fff4dc", "sol_k": 0.62, "emblema": "res://arenas/patron_colinas.png", "borde_k": 0.06, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.04, "lava_col": "#c8e4ff", "brillo_col": "#fff0c0", "brillo_k": 0.02, "poda_k": 0.0, "grava_k": 0.0, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
+# v374: Bosque encantado de noche (scripts/claro.gd): luz de luna verde azulada y frutos dorados encendidos
+const BOSQUE_N := {"hs": 0x7a92e0, "hg": 0x46604e, "hem_i": 0.60, "sc": 0xe8f2ff, "sun_i": 0.90, "sp": [-14, 60, -22],
+	"tint": [1.0, 1.0, 1.0], "sat": 1.05, "con": 0.16, "exp": 1.0, "bl": [0.55, 0.86], "vig": 0.44, "rimLin": [0.82, 0.94, 1.0], "rim_i": 0.42,
+	"cielo": ["#0c1440", "#1f3a78", "#3f6a8e"], "niebla": "#1c3a56", "niebla_n": 60.0, "niebla_f": 230.0, "luna": true, "sin_sol": true, "nebulosa": ["#4a9ad0", "#3a4ed0", 0.5],
+	"valla": "#a8ffe0", "patron": 2, "gente_k": 0.95, "gente_sat": 1.0, "gente_tono": "#ffffff",
+	"claro": {"tierra": "#6a5548", "musgo": "#4a7434", "copa": "#2c6a40", "copa2": "#2f7260", "tinta_piedra": "#c4c8dc", "luz_piedra": 1.0, "sat_tronco": 0.42, "sol_k": 0.72, "rebote": "#fff0d0", "rebote_k": 0.5, "acento": "#8affc8", "roca": "#8d9088", "hoja": "#3f8a4c", "hoja2": "#2f7a62", "flor": "#ffd25a"},
+	"porteria": {"madera": true, "viga": "res://arenas/tronco.png", "sat": 0.40, "luz": 1.0, "tinta": "#eadfce", "grueso": 0.66, "antorchas": false},
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#9cc070", "pasto_b": "#5f8a4a", "fibra_k": 0.46, "fibra_m": 4.0, "tono_k": 0.45, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.6, "filo_k": 0.0, "c_line": "#e4e6dc", "amb": "#c0d4ee", "amb_k": 0.36, "sol": "#f8fff4", "sol_k": 0.76, "emblema": "res://arenas/patron_claro.png", "borde_k": 0.10, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.12, "lava_col": "#8affc8", "brillo_col": "#d0f0e8", "brillo_k": 0.03, "poda_k": 0.0, "grava_k": 0.0, "pozo_k": 0.42, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
 # Leyendas (24 nov, referencias del usuario: castillo de Strikers de día): templo de mármol blanco y oro, en tierra firme
 # (colinas, cipreses y montañas con neblina cálida; sin nubes ni islas flotantes), pasto lima con franjas anchas, estrellas y espirales podadas
 const CASTILLO := {"hs": 0xd6e8ff, "hg": 0xc8c48e, "hem_i": 0.56, "sc": 0xfff0d6, "sun_i": 0.8, "sp": [18, 62, -26],
-	"tint": [1.0, 0.99, 0.97], "sat": 1.06, "con": 0.08, "exp": 0.97, "bl": [0.4, 0.84], "vig": 0.2, "rimLin": [1.0, 0.95, 0.85], "rim_i": 0.42,
-	"cielo": ["#3f86ea", "#86c0f6", "#eef2f4"], "niebla": "#e6ecf0", "niebla_n": 150.0, "niebla_f": 720.0, "valla": "#ffe7a8", "patron": 3, "doble_valla": true,
-	"bordo": "#eadccb", "bordo_dia": true, "tierra": true, "oro_k": 0.75,
-	"ocultar": [["ffe6d6", 0.0], ["86b04a", 0.0], ["7a5236", 0.0], ["5e9a35", 0.0], ["e8b84a", 0.0], ["b8a99a", 70.0]],
-	"recolor": {"f2c94c": "#cda552", "d4a92e": "#ad8740", "e2b33a": "#c29c4c", "leyendas_5.png": "#fdf2e2", "leyendas_6.png": "#fbf1e4", "leyendas_7.png": "#fbf1e4", "leyendas_18.png": "#d8c49c", "ffffff": "#fcf3e6", "f2efe8": "#f6ecdc"},
-	"porteria": {"color": "#c9a24c", "canto": "#f1dfa8", "antorchas": false},
-	"pasto": {"c_line": "#f6f6ec", "amb": "#c8d8ec", "amb_k": 0.5, "sol_k": 0.64, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#9cc24a", "emblema": "res://arenas/patron_leyendas.png", "emb_k": 0.42, "borde_k": 0.22, "lava_k": 0.0, "centro_k": 0.06, "esquina_k": 0.08, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.03, "brillo_col": "#eef38a", "brillo_k": 0.14, "grosor": Vector2(0.0006, 0.0009)}}
+	"tint": [1.0, 0.99, 0.97], "sat": 1.04, "con": 0.10, "exp": 0.97, "bl": [0.5, 0.88], "vig": 0.24, "rimLin": [1.0, 0.95, 0.85], "rim_i": 0.42,
+	"cielo": ["#3f86ea", "#86c0f6", "#eef2f4"], "niebla": "#e6ecf0", "niebla_n": 150.0, "niebla_f": 720.0, "valla": "#ffe7a8", "patron": 3, "gente_k": 1.0, "gente_sat": 1.0, "gente_tono": "#ffffff",
+	"coliseo": {"oro": "#b98a3a", "orilla": "#e2c8a2", "piso": "#ecd4ae", "agua1": "#1a95a6", "agua2": "#3cc4c4"},
+	"porteria": {"madera": true, "viga": "res://arenas/piedra.png", "sat": 0.30, "luz": 1.08, "tinta": "#d9b66c", "grueso": 0.74, "antorchas": false},
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#a4b858", "pasto_b": "#6e8a3c", "fibra_k": 0.40, "fibra_m": 4.0, "tono_k": 0.45, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.6, "filo_k": 0.0, "c_line": "#e2dac4", "amb": "#e6ecff", "amb_k": 0.34, "sol": "#fff4dc", "sol_k": 0.62, "emblema": "res://arenas/patron_campeones.png", "borde_k": 0.06, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.04, "lava_col": "#c8e4ff", "brillo_col": "#fff0c0", "brillo_k": 0.02, "poda_k": 0.0, "grava_k": 0.0, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
 # Playa pirata (24 nov, referencias del usuario: estadio de la selva de día): pasto lima con franjas, una ola podada que cruza la cancha,
 # un ancla en cada mitad y hojas de palma en las orillas; bordo de arena, valla dorada de escamas, portería de troncos con antorchas y mar alrededor
-const PLAYA_P := {"hs": 0xd2e6ff, "hg": 0xb4c886, "hem_i": 0.66, "sc": 0xfff3e0, "sun_i": 0.9, "sp": [16, 58, -24],
-	"tint": [1.0, 1.0, 1.0], "sat": 1.04, "con": 0.08, "exp": 0.98, "bl": [0.45, 0.82], "vig": 0.2, "rimLin": [1.0, 0.97, 0.9], "rim_i": 0.42,
-	"cielo": ["#3f8ef0", "#7cbcf6", "#dcefff"], "niebla": "#d6eaf8", "niebla_n": 160.0, "niebla_f": 900.0, "valla": "#ffd94a", "patron": 0, "doble_valla": true,
-	"bordo": "#ecdcb0", "bordo_dia": true, "mar": true, "porteria": {"color": "#7a5232", "antorchas": true},
-	"pasto": {"c_line": "#f4f4e8", "amb": "#c8d8ec", "amb_k": 0.5, "sol_k": 0.64, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#8cb646", "emblema": "res://arenas/patron_playa.png", "emb_k": 0.42, "borde_k": 0.22, "lava_k": 0.0, "centro_k": 0.06, "esquina_k": 0.08, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.03, "brillo_col": "#e6f08a", "brillo_k": 0.1, "grosor": Vector2(0.0006, 0.0009)}}
-# desierto (referencia del usuario): arena dorada con triángulos, sol fuerte, reja naranja de ladrillos
-const DESIERTO := {"hs": 0x8a70e0, "hg": 0x8a5a3a, "hem_i": 0.7, "sc": 0xffd8b0, "sun_i": 0.55, "sp": [-14, 66, -22],
-	"tint": [1.03, 1.0, 0.96], "sat": 1.05, "con": 0.22, "exp": 0.92, "bl": [0.35, 0.92], "vig": 0.5,
-	"cielo": ["#1e1660", "#3a2a92", "#6a48b0"], "niebla": "#3a2a5a", "niebla_n": 120.0, "niebla_f": 420.0,
-	"grass_tint": [1.0, 1.0, 1.0], "grass_k": 0.72, "faroles": true, "estrellas": true, "luna": true, "valla": "#ff5a24", "patron": 2, "fondo": [0.5, 0.36, 0.52],
-	"nebulosa": ["#9a6ae8", "#4a3ed0", 0.55], "gradas_luz": "#ff9a50", "gradas_k": 0.12, "luz_baja": "#ff7a2a", "baja_k": 0.2, "gente_k": 0.75,
-	"bordo": "#b86a4c", "bordo_dia": true, "vc_fondo": "#5e3c62", "doble_valla": true, "sin_centro": true, "recolor": {"desierto_4.png": "#4e3440"},
-	"porteria": {"color": "#2e2630", "bloques": "#b8704e", "red": 1, "antorchas": true},
-	"pasto": {"c_line": "#f4efe4", "amb": "#e6cdb4", "amb_k": 0.42, "sol_k": 0.4, "tile": "res://arenas/arena_tile.png", "tile_m": 3.0, "tile_avg": Vector3(0.881, 0.751, 0.555), "tinte": "#d8b27e", "emblema": "res://arenas/patron_desierto.png", "emb_k": 0.4, "borde_k": 0.3, "lava_k": 0.08, "lava_col": "#ff7a2a", "centro_k": 0.12, "esquina_k": 0.22, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.0, "brillo_col": "#ffd8a0", "brillo_k": 0.1, "grava_col": "#b8b0a8", "grava_k": 0.85, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0006, 0.0009)}}
-# Tundra (25 nov): fortaleza de hielo de noche con aurora verde y morada; cancha de nieve compactada con franjas de pala,
-# un copo de nieve marcado en cada mitad y cristales en las esquinas; bordo de hielo, valla celeste de hexágonos, portería con antorchas
-const TUNDRA := {"hs": 0x5a7ac8, "hg": 0x3a4a5a, "hem_i": 0.62, "sc": 0xd8ecff, "sun_i": 0.55, "sp": [-14, 66, -22],
-	"tint": [0.97, 1.0, 1.05], "sat": 1.05, "con": 0.16, "exp": 1.0, "bl": [0.5, 0.85], "vig": 0.45,
-	"cielo": ["#06122e", "#123a62", "#2e6a8a"], "niebla": "#1e3450", "niebla_n": 140.0, "niebla_f": 600.0,
-	"grass_tint": [1.0, 1.0, 1.0], "grass_k": 0.72, "faroles": true, "estrellas": true, "valla": "#7ae4ff", "patron": 3, "fondo": [0.42, 0.5, 0.66],
-	"nebulosa": ["#3dffb0", "#9a5cf0", 0.85], "gente_k": 0.8, "bordo": "#bfe4f4", "bordo_dia": true, "doble_valla": true,
-	"porteria": {"antorchas": true}, "pantallas_fijas": [[38.24, 11.6, -21.79, 5.6, 3.6, 0.25], [38.24, 11.6, 21.79, 5.6, 3.6, 0.25]],
-	"pasto": {"c_line": "#f4f8ff", "amb": "#a8c4f0", "amb_k": 0.45, "sol_k": 0.5, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#6a9c8c", "emblema": "res://arenas/patron_tundra.png", "emb_k": 0.36, "nieve_k": 1.0, "nieve_col": "#e2eefa", "borde_k": 0.25, "lava_k": 0.06, "lava_col": "#5ad8ff", "centro_k": 0.14, "esquina_k": 0.2, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.0, "brillo_col": "#bfe8ff", "brillo_k": 0.12, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0006, 0.0009)}}
-# Pueblo (25 nov): plaza al atardecer dorado, pasto verde cálido con franjas a lo largo, reloj podado en el centro y una campana en cada mitad;
-# bordo de cantera, valla verde oscuro, portería sin antorchas, la pantalla del modelo transmitiendo el partido
-const PUEBLO := {"hs": 0xffc8a8, "hg": 0x8a7a50, "hem_i": 0.6, "sc": 0xffb070, "sun_i": 0.95, "sp": [-40, 22, -30],
-	"tint": [1.05, 1.0, 0.92], "sat": 1.08, "con": 0.1, "exp": 0.98, "bl": [0.5, 0.82], "vig": 0.3, "rimLin": [1.0, 0.8, 0.6], "rim_i": 0.5,
-	"cielo": ["#3e5aa8", "#e88a6a", "#ffd08a"], "niebla": "#f0b890", "niebla_n": 140.0, "niebla_f": 700.0, "valla": "#3a6a4a", "patron": 2,
-	"bordo": "#d8c09a", "bordo_dia": true, "doble_valla": true, "sin_centro": true, "porteria": {"antorchas": false},
-	"pantallas_fijas": [[37.35, 14.25, -20.51, 9.6, 6.0, 0.38]],
-	"pasto": {"c_line": "#f6f2e6", "amb": "#e8c8a8", "amb_k": 0.45, "sol_k": 0.66, "tile": "res://arenas/pasto_tile.png", "tile_m": 4.2, "tinte": "#7aa83c", "emblema": "res://arenas/patron_pueblo.png", "emb_k": 0.4, "borde_k": 0.2, "lava_k": 0.0, "centro_k": 0.05, "esquina_k": 0.08, "rojo_k": 0.0, "poda_m": 4.0, "poda_k": 0.0, "brillo_col": "#ffd890", "brillo_k": 0.12, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0006, 0.0009)}}
+# v364: Playa de NOCHE (referencia del usuario, 27 dic): caleta de selva alrededor de la cancha (scripts/costa.gd), luz fuerte sobre las porterías que baja
+# hacia el centro, todo lo de afuera oscuro y morado, sombras azuladas, río azul profundo, barco detrás de la portería rival
+const PLAYA_P := {"hs": 0x7a74d8, "hg": 0x4a4468, "hem_i": 0.62, "sc": 0xf2f2ff, "sun_i": 0.95, "sp": [20, 60, -13],
+	"tint": [1.0, 1.0, 1.02], "sat": 1.06, "con": 0.16, "exp": 1.0, "bl": [0.55, 0.86], "vig": 0.42, "rimLin": [0.86, 0.90, 1.0], "rim_i": 0.42,
+	"cielo": ["#141047", "#2c2a7c", "#5a3f98"], "niebla": "#1c1a44", "niebla_n": 95.0, "niebla_f": 330.0, "estrellas": true, "sin_sol": true, "nebulosa": ["#8a5ae0", "#2a50c8", 0.6],
+	"tierra_col": "#7a5568", "valla": "#d4da5a", "patron": 0, "gente_k": 0.95, "gente_sat": 1.0, "gente_tono": "#ffffff", "gorro_extra": "res://arenas/gente/hongo_playa_rosa.jpg", "porteria": {"troncos": true, "antorchas": false},
+	"costa": {"tierra": "#765264", "tierra2": "#5c4660", "selva": "#2a3440", "roca": "#8d9088", "musgo": "#6d8442", "tabla": "#8a6552", "tronco": "#735246", "hoja": "#3f8a4c", "hoja2": "#2f7a62", "paja": "#8a8250", "flor": "#ff6aa8", "verde": "#74a83a",
+		"luz": 0.62, "rebote": "#fff6e4", "rebote_k": 0.62, "acento": "#d8de52", "acento_k": 0.24, "barco": [5.6, 15.2, 23.0, 0.85, 0.10], "barco_y": [3.0, 8.5]},
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#a2c67a", "pasto_b": "#658f55", "fibra_k": 0.46, "fibra_m": 4.0, "tono_k": 0.45, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.6, "filo_k": 0.0, "c_line": "#e6e2ea", "amb": "#c8ccee", "amb_k": 0.36, "sol": "#fbfaff", "sol_k": 0.80, "emblema": "res://arenas/patron_caleta.png", "borde_k": 0.10, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.16, "lava_col": "#d8de52", "brillo_col": "#d8e8ff", "brillo_k": 0.03, "poda_k": 0.0, "grava_k": 0.0, "pozo_k": 0.46, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
+# v372: Desierto de noche con las piezas de Tripo del usuario (scripts/templo.gd): arena dorada, cielo morado, fogatas
+const DESIERTO := {"hs": 0x7c62d8, "hg": 0x8a5638, "hem_i": 0.56, "sc": 0xfff0d8, "sun_i": 0.92, "sp": [-18, 60, -20],
+	"tint": [1.0, 1.0, 1.0], "sat": 1.04, "con": 0.16, "exp": 1.0, "bl": [0.5, 0.88], "vig": 0.42, "rimLin": [1.0, 0.88, 0.74], "rim_i": 0.42,
+	"cielo": ["#24106a", "#4a2a9e", "#8e4aa8"], "niebla": "#6a3a86", "niebla_n": 58.0, "niebla_f": 185.0, "estrellas": true, "sin_sol": true, "nebulosa": ["#b06ae0", "#4a3ed0", 0.55],
+	"tierra_col": "#a87440", "valla": "#ff8a3a", "patron": 2, "gente_k": 1.0, "gente_sat": 1.0, "gente_tono": "#ffffff",
+	"templo": {"grada_k": 0.62, "orilla": "#b8905e", "arena": "#a07a56", "palma": "#5c8a3a", "tinta": "#e8d6c0", "sat": 0.50, "luz_t": 0.94, "sol_k": 0.66, "rebote": "#ffe2b0", "rebote_k": 0.42, "acento": "#ff8a3a"},
+	"porteria": {"madera": true, "viga": "res://arenas/piedra.png", "sat": 0.6, "luz": 0.95, "tinta": "#d8bca8", "grueso": 0.74, "fuego": true, "antorchas": true},
+	"pasto": {"fino": true, "fibra": "res://arenas/arena_fina.png", "pasto_a": "#ecc27c", "pasto_b": "#b98a4c", "fibra_k": 0.30, "fibra_m": 4.0, "tono_k": 0.25, "capa2": 0.35, "linea_p": 1.6, "emb_p": 0.5, "filo_k": 0.0, "c_line": "#eadcc6", "amb": "#e0d0f0", "amb_k": 0.34, "sol": "#fff4e0", "sol_k": 0.70, "emblema": "res://arenas/patron_templo.png", "borde_k": 0.10, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.14, "lava_col": "#ff8a3a", "brillo_col": "#ffe0a0", "brillo_k": 0.02, "poda_k": 0.0, "grava_k": 0.0, "pozo_k": 0.30, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
+# v379: Tundra de noche (scripts/fortaleza.gd): estadio cerrado de hielo, pasto verde pino con nieve, canal congelado, fogatas y aurora
+const TUNDRA := {"hs": 0x6a86d8, "hg": 0x46587a, "hem_i": 0.68, "sc": 0xe4f0ff, "sun_i": 0.72, "sp": [-14, 66, -22],
+	"tint": [0.98, 1.0, 1.03], "sat": 1.06, "con": 0.16, "exp": 1.0, "bl": [0.5, 0.86], "vig": 0.42,
+	"cielo": ["#06122e", "#123a62", "#2e6a8a"], "niebla": "#1e3450", "niebla_n": 90.0, "niebla_f": 420.0, "estrellas": true, "sin_sol": true,
+	"nebulosa": ["#3dffb0", "#9a5cf0", 0.85], "valla": "#7ae4ff", "patron": 3, "gente_k": 1.0, "gente_sat": 1.0, "gente_tono": "#ffffff",
+	"fortaleza": {"hielo": "#cfe0f6", "orilla": "#a8c8ea", "nieve": "#d4e2f4"},
+	"porteria": {"madera": true, "viga": "res://arenas/madera.png", "sat": 0.62, "luz": 0.86, "tinta": "#c8b0a0", "grueso": 0.74, "antorchas": true},
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#7fae7c", "pasto_b": "#4f8468", "fibra_k": 0.42, "fibra_m": 4.0, "tono_k": 0.35, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.55, "filo_k": 0.0, "c_line": "#f2f6fa", "amb": "#b4ccf4", "amb_k": 0.38, "sol": "#eef6ff", "sol_k": 0.70, "emblema": "res://arenas/patron_fortaleza.png", "nieve_k": 1.0, "nieve_col": "#dce9f8", "borde_k": 0.0, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.08, "lava_col": "#7ae4ff", "brillo_col": "#d0ecff", "brillo_k": 0.03, "poda_k": 0.0, "grava_k": 0.0, "pozo_k": 0.34, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
+# v376: Pueblo de día (scripts/plaza.gd): sol cálido, cantera clara, canal de agua, césped de dos verdes con estandartes y papel picado
+const PUEBLO := {"hs": 0xdce8ff, "hg": 0xd8b898, "hem_i": 0.66, "sc": 0xffecd0, "sun_i": 0.90, "sp": [-22, 56, -20],
+	"tint": [1.0, 1.0, 1.0], "sat": 1.03, "con": 0.13, "exp": 0.96, "bl": [0.22, 0.96], "vig": 0.26, "rimLin": [1.0, 0.95, 0.86], "rim_i": 0.42,
+	"cielo": ["#3f86dc", "#7ab6f0", "#dcebf6"], "niebla": "#cfdfee", "niebla_n": 130.0, "niebla_f": 520.0, "sin_sol": true,
+	"valla": "#fff0c8", "patron": 2, "gente_k": 0.86, "gente_sat": 1.0, "gente_tono": "#fffaf0",
+	"plaza": {"cantera": "#f4dcd0", "piso": "#f2e6d2", "pasto": "#5f8436", "agua1": "#1878a4", "agua2": "#36aace", "agua3": "#b4ecf8"},
+	"porteria": {"madera": true, "sat": 0.62, "luz": 0.95, "antorchas": false},
+	"pasto": {"fino": true, "fibra": "res://arenas/pasto_matas.png", "pasto_a": "#b9cb52", "pasto_b": "#6f973a", "fibra_k": 0.34, "fibra_m": 4.0, "tono_k": 0.35, "capa2": 0.15, "linea_p": 2.0, "emb_p": 0.5, "filo_k": 0.0, "c_line": "#ece2cc", "amb": "#e8eeff", "amb_k": 0.36, "sol": "#fff2d6", "sol_k": 0.62, "emblema": "res://arenas/patron_plaza.png", "borde_k": 0.05, "esquina_k": 0.0, "centro_k": 0.0, "lava_k": 0.03, "lava_col": "#fff0c8", "brillo_col": "#fff0c0", "brillo_k": 0.02, "poda_k": 0.0, "grava_k": 0.0, "orilla_l": 0.62, "lineas": "res://arenas/pueblo_1.png", "grosor": Vector2(0.0009, 0.0014)}}
 const ESTILO := {"campo": CAMPO_D, "pueblo": PUEBLO, "playa": PLAYA_P, "bosque": BOSQUE_N, "volcan": VOLCAN_N, "mansion": MANSION_N, "leyendas": CASTILLO, "desierto": DESIERTO, "tundra": TUNDRA}
 # brillo del pasto medido contra la web (16 nov) en cada arena con pasto (Entrenamiento usa los valores del shader)
 const GRASS_CAL := {"pueblo": Vector3(.73, .65, 1.0), "playa": Vector3(.91, .82, 1.0), "volcan": Vector3(.67, .56, 1.0), "mansion": Vector3(.56, .5, 1.0), "leyendas": Vector3(.56, .52, 1.0)}
 var arena_name := ""
+var modelo: Node3D   # el modelo de la arena (Costa saca de ahí sus piezas)
 var sunny := false   # hay estilo nuevo (soleado o noche)
 var E := {}
 var pasto_mat: ShaderMaterial
@@ -200,22 +209,32 @@ func setup(name: String, soleado := false) -> void:
 		pl_pos.append(Vector4(L["p"][0], L["p"][1], L["p"][2], L["d"]))
 		pl_col.append(Vector4(L["c"][0] * L["i"], L["c"][1] * L["i"], L["c"][2] * L["i"], L["k"]))
 	var sc: Node3D = load("res://arenas/%s.glb" % name).instantiate()
-	add_child(sc)
+	add_child(sc); modelo = sc
 	# materiales como los de la web: difuso Lambert, sin brillo especular; los que suman luz, en modo suma
 	var conv := {}
+	var crece := {}   # v373: duendes y esqueletos pegados en el modelo, un poco más grandes (desde los pies)
+	if sunny and Gente.COPIA.has(name): crece = {"%s_%d.png" % [name, Gente.COPIA[name] + 2]: 1.25, "%s_%d.png" % [name, Gente.COPIA[name] + 3]: 1.24}
 	for mi in sc.find_children("*", "MeshInstance3D", true, false):
+		if not crece.is_empty() and mi.mesh.get_surface_count() == 1 and mi.mesh.surface_get_material(0) is BaseMaterial3D and mi.mesh.surface_get_material(0).albedo_texture:
+			var ck: float = crece.get(mi.mesh.surface_get_material(0).albedo_texture.resource_path.get_file(), 1.0)
+			if ck != 1.0: var ab: AABB = mi.mesh.get_aabb(); var pie := ab.get_center(); pie.y = ab.position.y; mi.transform = mi.transform * Transform3D(Basis.from_scale(Vector3.ONE * ck), pie * (1.0 - ck))
 		# día estilo Strikers: el estadio no tira sombra sobre la cancha (solo los titanes y el balón)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if E.has("pasto") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		var gb: AABB = mi.global_transform * mi.get_aabb()
 		var es_casa := false
-		if E.has("estadio2"):
+		if E.has("estadio2") or E.has("club"):
+			if E.has("club") and gb.size.length() < 0.01: mi.visible = false; continue   # restos sin tamaño del público viejo
 			var c2 := gb.get_center(); var q := Vector2(absf(c2.x), absf(c2.z)) - Vector2(Sim.L - Sim.CR, Sim.HW - Sim.CR)
 			var sdr := Vector2(maxf(q.x, 0), maxf(q.y, 0)).length() + minf(maxf(q.x, q.y), 0.0) - Sim.CR
-			var casa := c2.x > Sim.L + 2.0 and absf(c2.z) < 13.0 and gb.size.z < 30.0
+			var casa := E.has("estadio2") and c2.x > Sim.L + 2.0 and absf(c2.z) < 13.0 and gb.size.z < 30.0
 			var porteria := absf(c2.x) > Sim.L - 0.8 and absf(c2.x) < Sim.L + 4.0 and absf(c2.z) < Sim.GW + 1.3 and gb.size.x < 6 and gb.size.z < 13
 			var rr := Vector2(c2.x, c2.z).length(); var montana := rr > 75.0 and gb.size.y > 8.0
 			if OS.get_environment("SIN_E2") == "" and sdr > 0.6 and rr < 110.0 and not casa and not porteria and not montana and gb.size.x < 200: mi.visible = false; continue   # gradas viejas, casitas de afuera y fantasmas
 			es_casa = casa and not porteria
+		if E.has("costa") or E.has("colinas") or E.has("templo") or E.has("claro") or E.has("plaza") or E.has("fortaleza") or E.has("coliseo"):   # v364: todo se arma de nuevo; del modelo quedan la cancha y el cielo (Costa toma las piezas que usa)
+			var c3 := gb.get_center(); var es_c := gb.size.x > 60 and gb.size.x < 80 and gb.size.y < 0.6 and c3.length() < 6 and absf(gb.size.x - 64.38) > 0.6
+			var red := not E.has("templo") and not E.has("claro") and not E.has("plaza") and not E.has("fortaleza") and not E.has("coliseo") and absf(c3.x) > Sim.L - 0.8 and absf(c3.x) < Sim.L + 4.0 and absf(c3.z) < Sim.GW + 1.3 and gb.position.y < Sim.GH + 2.0 and gb.size.x < 6 and gb.size.z < 13
+			if not (es_c or red or (gb.size.x > 300 and gb.size.y > 100) or (E.has("colinas") and Vector2(c3.x, c3.z).length() > 140 and c3.y > 50)): mi.visible = false; continue
 		if E.has("rehacer"):   # estadio rehecho: del modelo viejo solo quedan la cancha, la portería, el piso grande y lo lejano (montañas)
 			var cc := gb.get_center()
 			var es_cancha := gb.size.x > 60 and gb.size.x < 80 and gb.size.y < 0.6 and cc.length() < 6
@@ -249,7 +268,7 @@ func setup(name: String, soleado := false) -> void:
 					var pz: Dictionary = E.pasto; var g2 := ShaderMaterial.new(); g2.shader = load("res://shaders/grass2.gdshader"); pasto_mat = g2
 					g2.set_shader_parameter("g1", at); g2.set_shader_parameter("hojas", load("res://arenas/pasto_hojas.png"))
 					for k in pz:
-						if not (k in ["pintada", "lineas", "tile", "emblema"]): g2.set_shader_parameter(k, Color(pz[k]) if pz[k] is String else pz[k])
+						if not (k in ["pintada", "lineas", "tile", "emblema", "fibra"]): g2.set_shader_parameter(k, Color(pz[k]) if pz[k] is String else pz[k])
 					if OS.get_environment("PASTO_R") != "":   # pruebas v309b: PASTO_R="desat,verde,luz"
 						var pr := OS.get_environment("PASTO_R").split(",")
 						g2.set_shader_parameter("desat_k", float(pr[0])); g2.set_shader_parameter("verde_g", float(pr[1])); g2.set_shader_parameter("luz_m", float(pr[2]))
@@ -263,6 +282,7 @@ func setup(name: String, soleado := false) -> void:
 					if pz.has("tile"):
 						g2.set_shader_parameter("usa_tile", true); g2.set_shader_parameter("tile", load(pz.tile)); g2.set_shader_parameter("usa_pintada", false)
 						if pz.has("emblema"): g2.set_shader_parameter("emblema", load(pz.emblema))
+					if pz.has("fibra"): g2.set_shader_parameter("fibra", load(pz.fibra)); g2.set_shader_parameter("emblema", load(pz.emblema))
 					if pz.has("pintada"): g2.set_shader_parameter("pintada", load(pz.pintada)); g2.set_shader_parameter("usa_pintada", true); g2.set_shader_parameter("pelusa", load("res://arenas/pasto_pelusa.png"))
 					mi.set_surface_override_material(si, g2); continue
 				var gm := ShaderMaterial.new(); gm.shader = load("res://shaders/grass.gdshader")
@@ -297,6 +317,14 @@ func setup(name: String, soleado := false) -> void:
 	if E.has("grada_nueva"): _grada_nueva(E.grada_nueva)
 	if E.has("rehacer"): _rehacer(E.rehacer)
 	if E.has("estadio2") and OS.get_environment("SIN_E2") == "": _estadio2(E.estadio2)
+	if E.has("club"): Club.armar(self, E.club)
+	if E.has("costa"): Costa.armar(self, E.costa)
+	if E.has("colinas"): Colinas.armar(self, E.colinas)
+	if E.has("templo"): Templo.armar(self, E.templo)
+	if E.has("claro"): Claro.armar(self, E.claro)
+	if E.has("plaza"): Plaza.armar(self, E.plaza)
+	if E.has("fortaleza"): Fortaleza.armar(self, E.fortaleza)
+	if E.has("coliseo"): Coliseo.armar(self, E.coliseo)
 	if E.has("franja"): _franja(E.franja)
 	_sprites()
 	_lights()
@@ -316,7 +344,7 @@ func _sprites() -> void:
 				cache[m["map"]] = ImageTexture.create_from_image(img)
 			sp.texture = cache[m["map"]]
 		if sp.texture == null: continue
-		if E.has("estadio2") and not m["add"] and s["s"][0] < 20: continue
+		if (E.has("estadio2") or E.has("club") or E.has("costa") or E.has("colinas") or E.has("templo") or E.has("claro") or E.has("plaza") or E.has("fortaleza") or E.has("coliseo")) and not m["add"] and s["s"][0] < 20: continue
 		if E.get("sin_centro", false) and absf(float(s["p"][0])) < 2.0 and absf(float(s["p"][2])) < 2.0 and float(s["p"][1]) < 1.5: continue   # resplandor del centro de la cancha   # sin fantasmitas
 		if sunny and not E.get("faroles", false) and m["add"] and s["s"][0] < 10: continue   # de día los faroles van apagados
 		if sunny and s["s"][0] > 50 and E.get("sin_sol"): continue
@@ -412,8 +440,9 @@ func _sunny_fix(sc: Node) -> void:
 
 # muro de energía alrededor de la cancha (v339, aprobado): cristal recto desde la línea, misma curva en las esquinas (donde rebota el balón),
 # con hueco en las porterías. Cada arena su color y su forma (ver shaders/muro.gdshader). No hace sombra ni lleva borde arriba.
-const MURO := {"campo": ["#1e96ff", 0], "bosque": ["#16f08c", 1], "volcan": ["#ff3a10", 2], "mansion": ["#b02cff", 3], "tundra": ["#38c4ff", 4],
-	"playa": ["#00e4dc", 5], "desierto": ["#ff5410", 6], "pueblo": ["#ffc400", 7], "leyendas": ["#ffa800", 8]}
+const MURO := {"campo": ["#9fd0f4", 0], "bosque": ["#16f08c", 1], "volcan": ["#ff3a10", 2], "mansion": ["#b02cff", 3], "tundra": ["#38c4ff", 4],
+	"playa": ["#d6dc4a", 9], "desierto": ["#ff8a34", 4], "pueblo": ["#ff8f62", 7], "leyendas": ["#e8c27a", 8]}
+var chorros_mat: ShaderMaterial   # v380: fuentes de Leyendas (suben con el gol, ver ambient.gd)
 var muro_mat: ShaderMaterial; var muro_g := PackedVector4Array(); var muro_i := 0
 func muro_golpe(p: Vector3) -> void:   # el balón (o un titán) pegó ahí: onda de luz
 	if muro_mat == null: return
@@ -434,6 +463,7 @@ func _glow_fence() -> void:
 	var H := 2.6; var hx := Sim.L + 0.02; var hz := Sim.HW + 0.02; var R := Sim.CR + 0.02; var mu: Array = MURO.get(arena_name, MURO.campo)
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/muro.gdshader"); m.set_shader_parameter("col", Color(mu[0])); m.set_shader_parameter("forma", mu[1]); m.set_shader_parameter("alto", H)
 	muro_g.resize(6); muro_g.fill(Vector4(0, 0, 0, -1)); m.set_shader_parameter("golpes", muro_g); m.render_priority = 1; muro_mat = m
+	if E.has("coliseo"): m.set_shader_parameter("velo", .62)   # v380: más suave, para que se vea el agua
 	var pts: Array[Vector3] = []   # contorno: rectángulo redondeado
 	var cs := [Vector2(hx - R, hz - R), Vector2(-(hx - R), hz - R), Vector2(-(hx - R), -(hz - R)), Vector2(hx - R, -(hz - R))]
 	for ci in 4:
@@ -441,9 +471,10 @@ func _glow_fence() -> void:
 			var ang := ci * PI / 2.0 + PI / 2.0 * k / 12.0
 			pts.append(Vector3(cs[ci].x + cos(ang) * R, 0, cs[ci].y + sin(ang) * R))
 	pts.append(pts[0])
-	var tramos: Array = []; var cur: Array[Vector3] = []; var gap := Sim.GW + 0.05
+	var tramos: Array = []; var cur: Array[Vector3] = []; var gap := Sim.GW + 0.05; var pasito := 0.3; var po: Dictionary = E.get("porteria", {})
+	if not (arena_name in ["volcan", "mansion"]): gap = Sim.GW + (0.92 if po.get("troncos", false) else 0.80); pasito = 0.1   # v370: la barrera termina antes del poste (Volcán y Mansión no se tocan)
 	for i in pts.size() - 1:
-		var A: Vector3 = pts[i]; var B: Vector3 = pts[i + 1]; var n := maxi(1, int(A.distance_to(B) / 0.3))
+		var A: Vector3 = pts[i]; var B: Vector3 = pts[i + 1]; var n := maxi(1, int(A.distance_to(B) / pasito))
 		for k in n:
 			var P := A.lerp(B, float(k) / n)
 			if absf(P.x) > hx - 0.05 and absf(P.z) < gap:

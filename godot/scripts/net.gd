@@ -45,11 +45,15 @@ func _porteria(arena_root: Node, P: Dictionary) -> void:
 	var marco: Material = orig
 	if marco == null:
 		var sm := StandardMaterial3D.new(); sm.albedo_color = Color(P.get("color", "#4a3f52")); marco = sm
+	if P.has("marco"):   # v363: color propio, con la misma luz de la arena
+		var sp := StandardMaterial3D.new(); sp.albedo_color = Color(P.marco); marco = arena_root.to_lambert(sp); marco.set_shader_parameter("emi", Vector3(sp.albedo_color.r, sp.albedo_color.g, sp.albedo_color.b) * .26)   # luz de los reflectores
 	var rm := ShaderMaterial.new(); rm.shader = load("res://shaders/red.gdshader"); rm.set_shader_parameter("patron", int(P.get("red", 0))); mat = rm
 	var piedra: StandardMaterial3D = null
 	if P.has("bloques"): piedra = StandardMaterial3D.new(); piedra.albedo_color = Color(P.bloques); piedra.roughness = 0.9
 	var T := 0.6; var t2 := 0.36
-	for s in [-1, 1]:
+	if P.get("madera", false): _madera(arena_root, P)
+	if P.get("troncos", false): Costa.porteria(self, arena_root.E, arena_root)   # v364
+	for s in ([] if P.get("troncos", false) or P.get("madera", false) else [-1, 1]):
 		var X: float = s * (Sim.L + T * 0.5); var XB: float = s * (Sim.L + NET_D)
 		for sz in [-1, 1]:
 			var z: float = sz * (Sim.GW + T * 0.5)
@@ -62,7 +66,7 @@ func _porteria(arena_root: Node, P: Dictionary) -> void:
 			if P.get("antorchas", true):
 				var ya: float = Sim.GH + (0.45 if piedra != null else 0.0)
 				antorchas.append(Vector3(X, ya + 0.25, z)); _antorcha(Vector3(X, ya + 0.2, z), marco)
-			else:   # remate en punta (mansión)
+			elif not P.has("marco"):   # remate en punta (mansión)
 				var cn := CylinderMesh.new(); cn.top_radius = 0.0; cn.bottom_radius = 0.2; cn.height = 0.9; cn.radial_segments = 4
 				var pk := MeshInstance3D.new(); pk.mesh = cn; pk.material_override = marco; pk.position = Vector3(X, Sim.GH + 0.65, z); add_child(pk)
 		if piedra != null:   # travesaño de bloques de piedra (desierto)
@@ -71,7 +75,7 @@ func _porteria(arena_root: Node, P: Dictionary) -> void:
 		else: _caja(Vector3(X, Sim.GH - T * 0.5 + 0.02, 0), Vector3(T, T, 2 * Sim.GW + T), marco)   # travesaño
 		_caja(Vector3(XB, NET_HB, 0), Vector3(t2, t2, 2 * Sim.GW), marco)
 		_caja(Vector3(XB, 0.1, 0), Vector3(t2 * 0.7, t2 * 0.7, 2 * Sim.GW), marco)
-		for i in (0 if piedra != null else 7):   # picos sobre el travesaño
+		for i in (0 if piedra != null or P.has("marco") else 7):   # picos sobre el travesaño
 			var cn := CylinderMesh.new(); cn.top_radius = 0.0; cn.bottom_radius = 0.11; cn.height = 0.3; cn.radial_segments = 6
 			var pk := MeshInstance3D.new(); pk.mesh = cn; pk.material_override = marco
 			pk.position = Vector3(X, Sim.GH + 0.15, -Sim.GW + (i + 1) * 2 * Sim.GW / 8.0); add_child(pk)
@@ -232,3 +236,36 @@ func ball_in_net(dt: float) -> void:
 		ball.y = Sim.BR; ball.vy = -ball.vy * .35 if absf(ball.vy) > 2 else 0.0
 		ball.vx *= maxf(0, 1 - 2.2 * dt); ball.vz *= maxf(0, 1 - 2.2 * dt)
 	collide(dt)
+
+# v369: portería con la madera de las gradas de Tripo (arenas/madera.png): vigas de orilla gastada, un poco chuecas, sin brillo
+func _madera(ar: Node, O: Dictionary) -> void:   # O.viga = otra textura (piedra), O.sat, O.luz, O.tinta, O.fuego = flamas en los postes
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/pieza.gdshader"); var P: Dictionary = ar.prof
+	m.set_shader_parameter("tex", load(O.get("viga", "res://arenas/madera.png"))); m.set_shader_parameter("verde_k", 0.0); m.set_shader_parameter("sat_t", O.get("sat", 0.66)); m.set_shader_parameter("luz_t", O.get("luz", 0.92)); m.set_shader_parameter("tinta", Color(O.get("tinta", "#ffffff")))
+	if O.has("viga"): m.set_shader_parameter("rebote_k", 0.7)
+	m.set_shader_parameter("hs", ar._c(P.hs)); m.set_shader_parameter("hg", ar._c(P.hg)); m.set_shader_parameter("hi", P.hem_i); m.set_shader_parameter("sc", ar._c(P.sc)); m.set_shader_parameter("si", P.sun_i)
+	var H := Sim.GH; var W := Sim.GW; var T: float = O.get("grueso", .56)
+	for s in [-1, 1]:
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x: float = s * (Sim.L + .30); var xb: float = s * (Sim.L + NET_D); var k := 0
+		for z in [-1, 1]:
+			var zz: float = z * (W + .30)
+			_tabla(st, Vector3(x, -.15, zz), Vector3(x, H + .34, zz), T, T, k); _tabla(st, Vector3(xb, -.1, z * W), Vector3(xb, NET_HB + .12, z * W), .36, .36, k + 1); _tabla(st, Vector3(x, H - .22, z * (W + .02)), Vector3(xb, NET_HB, z * W), .30, .34, k + 2); _tabla(st, Vector3(x, .12, z * W), Vector3(xb, .12, z * W), .24, .24, k + 3); k += 4
+		_tabla(st, Vector3(x, H - .22, -W - .95), Vector3(x, H - .22, W + .95), T * .92, T, k); _tabla(st, Vector3(xb, NET_HB, -W - .35), Vector3(xb, NET_HB, W + .35), .32, .34, k + 1); _tabla(st, Vector3(xb, .12, -W), Vector3(xb, .12, W), .24, .24, k + 2)
+		var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = m; add_child(mi)
+		if O.get("fuego", false):
+			for z in [-1, 1]: var q := Vector3(x, H + .30, z * (W + .30)); antorchas.append(q); _antorcha(q, m)
+func _tabla(st: SurfaceTool, a: Vector3, b: Vector3, g: float, h: float, k: int) -> void:   # viga de a a b: grueso g, alto h, cantos redondeados
+	var d := (b - a); var L := d.length(); d /= L; var ex := d.cross(Vector3.UP if absf(d.y) < .9 else Vector3.BACK).normalized(); var ey := ex.cross(d).normalized(); var n := maxi(4, int(L / .45)); var bi := .20
+	var S := [[-1.0, -1 + bi], [-1.0, 1 - bi], [-1 + bi, 1.0], [1 - bi, 1.0], [1.0, 1 - bi], [1.0, -1 + bi], [1 - bi, -1.0], [-1 + bi, -1.0]]; var ns := FastNoiseLite.new(); ns.seed = 40 + k; ns.frequency = .55
+	var pt := func(i: int, j: int) -> Vector3:
+		var t := float(i) / n; var q: Array = S[j % 8]; var e := 1.0 + .10 * ns.get_noise_2d(t * L * 1.6, (j % 8) * 7.0) - (.10 if i == 0 or i == n else 0.0); var c := a + d * L * t + ex * ns.get_noise_2d(t * L * .7, 90.0) * .05 + ey * ns.get_noise_2d(t * L * .7, 130.0) * .05
+		return c + ex * float(q[0]) * g * .5 * e + ey * float(q[1]) * h * .5 * e
+	for j in 8:
+		var cara := j / 2; var chaf := j % 2 == 1; var q0: Array = S[j]; var q1: Array = S[(j + 1) % 8]; var nn := (ex * (float(q0[0]) + float(q1[0])) + ey * (float(q0[1]) + float(q1[1]))).normalized(); var ba := ((cara + k) % 4) * .25; var v0 := ba + (.215 if chaf else .03); var v1 := ba + (.24 if chaf else .215)
+		for i in n:
+			var u0 := (float(i) / n * L) / 5.2 + k * .23; var u1 := (float(i + 1) / n * L) / 5.2 + k * .23
+			for v in [[i, j, u0, v0], [i + 1, j, u1, v0], [i + 1, j + 1, u1, v1], [i, j, u0, v0], [i + 1, j + 1, u1, v1], [i, j + 1, u0, v1]]: st.set_normal(nn); st.set_uv(Vector2(v[2], v[3])); st.add_vertex(pt.call(v[0], v[1]))
+	for e in [0, n]:
+		var c := Vector3.ZERO
+		for j in 8: c += pt.call(e, j) / 8.0
+		for j in 8:
+			for v in [[c, Vector2(.02 + k * .23, .10)], [pt.call(e, j), Vector2(.0 + k * .23 + .008 * j, .05)], [pt.call(e, j + 1), Vector2(.008 * (j + 1) + k * .23, .05)]]: st.set_normal(d if e == n else -d); st.set_uv(v[1]); st.add_vertex(v[0])

@@ -4,26 +4,19 @@ extends Node3D
 
 const FBDEF := {"explosion": [4, 4, 0], "humo": [4, 4, 0], "polvo": [4, 4, 0], "chispas": [4, 4, 1], "impacto": [4, 4, 1], "hielo": [4, 4, 1], "onda": [4, 4, 1], "rayos": [2, 2, 1]}
 const CFG := {"destino": {"r": .9, "grosor": .16, "pulso": .1, "alto": .05}, "posesion": {"r": .78, "grosor": .14, "alto": .045, "pop": .35},
-	"flechas": {"n": 3, "sep": .9, "largo": .55, "ancho": .5}, "estela": {"jugador": 12, "velJugador": 8.5, "anchoJugador": .55}, "destello": {"dur": .16, "tam": 1.4}, "vida": {"rebote": .022, "aplasta": .16, "dur": .2}}
+	"flechas": {"n": 3, "sep": .9, "largo": .55, "ancho": .5}, "estela": {"jugador": 12, "velJugador": 8.5, "anchoJugador": .55}, "vida": {"rebote": .022, "aplasta": .16, "dur": .2}}
 var tex := {}; var list: Array = []; var quad := QuadMesh.new()
 var sh: Shader; var sh_add: Shader
 var TC := [Color("#2f7bff"), Color("#ff3b4e")]
 var dest: MeshInstance3D; var dest_in: MeshInstance3D; var pos: MeshInstance3D; var pos_in: MeshInstance3D
-var chev: Array = []; var trails := {}; var flashes: Array = []; var st := {}
+var chev: Array = []; var trails := {}; var st := {}
 var last_owner = null; var pos_pop := 0.0; var dest_a := 0.0
-var flash_tex: Texture2D
 
 func _ready() -> void:
 	sh = load("res://shaders/flipbook.gdshader"); sh_add = load("res://shaders/flipbook_add.gdshader")
 	for k in FBDEF: tex[k] = load("res://vfx/%s.webp" % k)
 	dest = _ring(CFG.destino.r, CFG.destino.grosor); dest_in = _circle(CFG.destino.r * .55)
 	pos = _ring(CFG.posesion.r, CFG.posesion.grosor); pos_in = _circle(CFG.posesion.r - CFG.posesion.grosor)
-	var img = Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in 64:
-		for x in 64:
-			var d = Vector2(x - 32, y - 32).length() / 32.0
-			img.set_pixel(x, y, Color(1, 1, .9, clampf(1.0 - d, 0, 1) ** 1.5))
-	flash_tex = ImageTexture.create_from_image(img)
 
 func _mat(col := Color.WHITE, a := 1.0, add := false) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color(col.r, col.g, col.b, a)
@@ -69,6 +62,9 @@ func tick(dt: float, sim, T: float, titans: Dictionary) -> void:
 	# 1) aro de destino
 	var tg = null
 	if play and not owner and not ball.isShot and (ball.passTo or ball.cross or Sim.hypot(ball.vx, ball.vz) > 6): tg = _target(sim, ball)
+	if play and sim.gkManejando(0) and not ball.gk.distrib and not (ball.gk.sueloT > .12):   # v389: a quién se la va a dar
+		var J: Dictionary = sim.joyFor(0); var mj := Sim.hypot(J.x, J.y); var rq = sim.gkTargets(ball.gk, {"x": -J.y / mj, "z": J.x / mj} if mj > .25 else null)
+		if rq: tg = {"x": rq.x, "z": rq.z, "team": rq.team}
 	dest_a += ((1.0 if tg else 0.0) - dest_a) * minf(1, dt * (14.0 if tg else 8.0))
 	if tg:
 		dest.position = Vector3(tg.x, CFG.destino.alto, tg.z); dest_in.position = Vector3(tg.x, CFG.destino.alto - .005, tg.z)
@@ -114,11 +110,6 @@ func tick(dt: float, sim, T: float, titans: Dictionary) -> void:
 		var s = _st(p); var kk: bool = p.kickT > 0
 		if kk and not s.kick and play: _flash(Vector3(ball.x, maxf(.27, ball.y), ball.z), ball.isShot or ball.super, Color("#ffd23a") if ball.super else Color.WHITE); s.sq = -CFG.vida.aplasta * .7; s.sqT = 0.0
 		s.kick = kk
-	for i in range(flashes.size() - 1, -1, -1):
-		var f2 = flashes[i]; f2.t += dt; var u: float = f2.t / CFG.destello.dur
-		if u >= 1: f2.s.queue_free(); f2.r.queue_free(); flashes.remove_at(i); continue
-		f2.s.pixel_size = CFG.destello.tam * f2.big * (.5 + u) / 64.0; f2.s.modulate.a = 1 - u
-		f2.r.scale = Vector3(.4 + u * 1.8 * f2.big, .02, .4 + u * 1.8 * f2.big); f2.r.material_override.albedo_color.a = .9 * (1 - u)
 	# 6) vida: aplastado/estirado al caer y al recibir golpes, rebote suave en espera
 	for p in sim.players:
 		var t: Titan = titans.get(p)
@@ -172,11 +163,9 @@ func _ribbon(R: Dictionary, head: Vector3, width: float, col: Color, alive: bool
 		im.surface_set_color(c); im.surface_add_vertex(R.pts[i] + Vector3(0, w, 0))
 		im.surface_set_color(c); im.surface_add_vertex(R.pts[i] - Vector3(0, w, 0))
 	im.surface_end()
+var golpe_cb := Callable()   # v388: el golpe de luz lo dibuja powers_view.impacto
 func _flash(p: Vector3, big: bool, col: Color) -> void:
-	var s = Sprite3D.new(); s.texture = flash_tex; s.billboard = BaseMaterial3D.BILLBOARD_ENABLED; s.modulate = col; s.shaded = false
-	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED; s.position = p; s.render_priority = 6; add_child(s)
-	var r = _ring(1.0, .12); r.visible = true; r.position = Vector3(p.x, .07, p.z); r.material_override.albedo_color = Color(col, .9); r.material_override.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	flashes.append({"s": s, "r": r, "t": 0.0, "big": 1.6 if big else 1.0})
+	if golpe_cb.is_valid(): golpe_cb.call(p, big, col)
 
 # ---------- arco del súper tiro (arcBuild/arcDraw de la web) ----------
 var arc: Node3D; var arc_g := -1.0; var arc_green: MeshInstance3D; var arc_needle: Node3D; var arc_pop := 0.0; var arc_p = null

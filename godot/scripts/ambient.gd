@@ -3,6 +3,7 @@ class_name Ambient extends Node3D
 # nubes que dan la vuelta al cielo, mariposas, pájaros y confeti de los colores del equipo cuando hay gol.
 var T := 0.0
 var goal_t := 0.0
+var chorros: ShaderMaterial   # v380: fuentes de Leyendas
 var clouds: Array = []
 var butterflies: Array = []
 var birds: Array = []
@@ -12,6 +13,7 @@ var TC := [Color("#2f7bff"), Color("#ff3b4e")]
 var TS := [Color.WHITE, Color.WHITE]
 
 func setup(arena: Arena) -> void:
+	chorros = arena.chorros_mat
 	# nubes: la arena trae cada bolita de nube suelta; se juntan por cercanía y cada nube gira alrededor del centro
 	var parts := []
 	for mi in arena.find_children("*", "MeshInstance3D", true, false):
@@ -38,10 +40,11 @@ func setup(arena: Arena) -> void:
 	var noche: bool = arena.E.get("luna", false) or arena.E.get("estrellas", false)
 	if noche:   # de noche: sin mariposas ni pájaros; luciérnagas (Bosque), chispas de fuego (Volcán), destellos verde agua (Mansión)
 		for b in butterflies: b.sp.visible = false
-		butterflies.clear(); _fireflies(arena.arena_name)
+		butterflies.clear()
+		if not arena.E.has("fortaleza"): _fireflies(arena.arena_name)   # v379: en la Tundra cae nieve (fortaleza.gd)
 	# pájaros
 	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.albedo_color = Color("#4a3a32"); bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i in (0 if noche else 7):
+	for i in (0 if noche or arena.E.has("colinas") else 7):   # v363: en el estadio cerrado pasaban pegados a la cámara
 		var g := Node3D.new(); add_child(g); g.scale = Vector3.ONE * 1.3; var wings := []
 		for s in [-1, 1]:
 			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -52,7 +55,8 @@ func setup(arena: Arena) -> void:
 				for q in [pts[0], pts[k], pts[k + 1]]: st.add_vertex(Vector3(q.x, 0, -q.y))
 			var w := MeshInstance3D.new(); w.mesh = st.commit(); w.material_override = bm; var pv := Node3D.new(); pv.add_child(w); g.add_child(pv); wings.append([pv, s])
 		var body := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = .13; sm.height = .26; sm.radial_segments = 6; sm.rings = 5; body.mesh = sm; body.material_override = bm; g.add_child(body)
-		birds.append({"g": g, "w": wings, "cx": (randf() - .5) * 60, "cz": (randf() - .5) * 60, "r": 14 + randf() * 20, "h": 22 + randf() * 14, "s": .25 + randf() * .25, "ph": randf() * 6, "dir": -1.0 if randf() < .5 else 1.0})
+		for parte in g.find_children("*", "GeometryInstance3D", true, false): parte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # v376: su sombra en la cancha parecía basura
+		birds.append({"g": g, "w": wings, "cx": (randf() - .5) * 12, "cz": (randf() - .5) * 12, "r": 58 + randf() * 22, "h": 22 + randf() * 14, "s": .25 + randf() * .25, "ph": randf() * 6, "dir": -1.0 if randf() < .5 else 1.0})
 	# confeti (520 papelitos)
 	conf_mm = MultiMesh.new(); conf_mm.transform_format = MultiMesh.TRANSFORM_3D; conf_mm.use_colors = true
 	var qm := QuadMesh.new(); qm.size = Vector2(.26, .14); conf_mm.mesh = qm; conf_mm.instance_count = 520
@@ -100,7 +104,9 @@ func on_goal(team: int) -> void:
 
 func tick(dt: float) -> void:
 	dt = minf(.05, dt); T += dt; var gk := goal_t / 2.8 if goal_t > 0 else 0.0
-	if goal_t > 0: goal_t -= dt
+	if goal_t > 0:
+		goal_t -= dt
+		if chorros: chorros.set_shader_parameter("sube", 1.0 + 1.5 * smoothstep(0.0, 1.0, goal_t) * smoothstep(2.8, 2.4, goal_t))   # con el gol suben los chorros
 	for c in clouds:
 		c.a += c.sp * dt; c.p.position = Vector3(cos(c.a) * c.R, 0, sin(c.a) * c.R * .85)
 	for b in butterflies:

@@ -192,19 +192,8 @@ func _tierra_tex() -> Texture2D:
 			var c := Color(.20, .13, .07).lerp(Color(.33, .22, .12), gr)
 			im.set_pixel(xx, yy, Color(c.r, c.g, c.b, a * (.75 + .25 * gr)))
 	im.generate_mipmaps(); _tierra_t = ImageTexture.create_from_image(im); return _tierra_t
-func _tierra(x: float, z: float, ang: float, tam := 1.0) -> void:
-	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); qm.orientation = PlaneMesh.FACE_Y
-	var m := basic(Color(1, 1, 1), .9, false, false, _tierra_tex()); m.render_priority = 0
-	var d := M(qm, m, null, Vector3(x, .025 + randf() * .006, z)); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var w := rnd(2.6, 3.4) * tam; d.scale = Vector3(w, 1, w * rnd(1.1, 1.5)); d.rotation.y = ang + rnd(-.5, .5)
-	fxfn(func(e, dt):
-		m.albedo_color.a = .9 * clampf((7.0 - e.t) / 2.0, 0, 1); return e.t < 7.0
-	, d)
-	if randf() < .5:   # matitas de pasto arrancado a los lados
-		var tf := BoxMesh.new(); tf.size = Vector3(.3, .07, .2); var a := rnd(0, TAU); var rr := rnd(1.2, 1.9)
-		var t := M(tf, lam([0x5f8a30, 0x4a7a2a][randi() % 2]), null, Vector3(x + cos(a) * rr, .04, z + sin(a) * rr)); t.rotation = Vector3(rnd(-.6, .6), rnd(0, 3), rnd(-.6, .6))
-		fxfn(func(e, dt): return e.t < 7.0, t)
-
+func _tierra(x: float, z: float, _ang: float, tam := 1.0) -> void:   # v346
+	var n := quemado(Vector3(x, 0, z), 1.9 * tam, 7.0, .01); (n.material_override as ShaderMaterial).set_shader_parameter("carbon", Color(.36, .24, .13))
 # íconos blancos del centro, dibujados por código (sin texto)
 func _icono(tipo: String) -> Texture2D:
 	if _iconos.has(tipo): return _iconos[tipo]
@@ -260,52 +249,6 @@ func vc_mat(add := false) -> StandardMaterial3D:
 	if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	return m
 # mancha quemada en estrella: centro negro, puntas irregulares y grietas con brasas que se enfrían
-func scorch_star(x: float, z: float, R: float, life: float, puntas := 9, brasa := Color(1, .45, .1), lineas := 0) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := puntas * 2; var P := []
-	for i in n:
-		var a := TAU * i / n + rnd(-.12, .12); var r := R * (rnd(.95, 1.35) if i % 2 == 0 else rnd(.45, .62))
-		P.append(Vector3(cos(a) * r, 0, sin(a) * r))
-	for i in n:
-		var a: Vector3 = P[i]; var b: Vector3 = P[(i + 1) % n]
-		st.set_color(Color(.05, .03, .02, .92)); st.add_vertex(Vector3.ZERO)
-		st.set_color(Color(.1, .07, .04, .45)); st.add_vertex(a)
-		st.set_color(Color(.1, .07, .04, .45)); st.add_vertex(b)
-	# círculo interior más oscuro y sólido
-	for i in 24:
-		var a := TAU * i / 24.0; var b := TAU * (i + 1) / 24.0; var r := R * .42
-		st.set_color(Color(.03, .02, .01, .95)); st.add_vertex(Vector3.ZERO)
-		st.set_color(Color(.06, .04, .02, .75)); st.add_vertex(Vector3(cos(a) * r, 0, sin(a) * r))
-		st.set_color(Color(.06, .04, .02, .75)); st.add_vertex(Vector3(cos(b) * r, 0, sin(b) * r))
-	var sm := vc_mat(); var d := M(st.commit(), sm, null, Vector3(x, .05, z))
-	# grietas con brasas (líneas quebradas que salen del centro)
-	var gt := SurfaceTool.new(); gt.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ng: int = lineas if lineas > 0 else puntas
-	for k in ng:
-		var a := TAU * k / ng + rnd(-.25, .25); var p0 := Vector3.ZERO; var L := R * rnd(.8, 1.25); var segs := 5
-		for j in segs:
-			var t1 := float(j + 1) / segs; a += rnd(-.35, .35)
-			var p1 := Vector3(cos(a) * L * t1, 0, sin(a) * L * t1)
-			var dir := (p1 - p0).normalized(); var sd := Vector3(-dir.z, 0, dir.x); var w0 := .09 * R / 2.0 * (1.0 - float(j) / segs); var w1 := .09 * R / 2.0 * (1.0 - t1)
-			var c0 := Color(brasa, 1.0 - float(j) / segs * .6); var c1 := Color(brasa, 1.0 - t1 * .6)
-			for v in [[p0 + sd * w0, c0], [p0 - sd * w0, c0], [p1 + sd * w1, c1], [p0 - sd * w0, c0], [p1 - sd * w1, c1], [p1 + sd * w1, c1]]:
-				gt.set_color(v[1]); gt.add_vertex(v[0])
-			p0 = p1
-	var gm := vc_mat(true); var g := M(gt.commit(), gm, null, Vector3(x, .06, z))
-	fxfn(func(e, dt):
-		var k: float = clampf(e.t / 2.5, 0, 1)   # las brasas se enfrían en ~2.5 s
-		gm.albedo_color = Color(1, 1, 1, (1.0 - k) * (.75 + .25 * sin(e.t * 13.0)))
-		return k < 1.0
-	, g)
-	fxfn(func(e, dt):
-		sm.albedo_color.a = clampf((life - e.t) / 2.5, 0, 1); return e.t < life
-	, d)
-	# brasas sueltas
-	fxfn(func(e, dt):
-		if randf() < (1.0 - e.t / 3.0) * .7:
-			var a := rnd(0, TAU); var r := sqrt(randf()) * R * .9
-			part(x + cos(a) * r, .1, z + sin(a) * r, rnd(-.2, .2), rnd(.6, 1.6), rnd(-.2, .2), [0xffb020, 0xff6a1a, 0xffe066][randi() % 3], rnd(.35, .7), -.6, rnd(.25, .5))
-		return e.t < 3.0)
 # terrones de pasto y tierra que vuelan en arco, caen, ruedan un poco y se quedan antes de desaparecer
 func terrones(x: float, z: float, R: float, n: int, vmax := 9.0, vida := 5.0) -> void:
 	var grp := Node3D.new(); add_child(grp); var L := []
@@ -723,106 +666,103 @@ func glove_after(e, dt: float) -> void:
 # ---------------- tornado ----------------
 const TOR_H := 13.0   # v330: alto del embudo
 const TOR_N := 7      # tramos por capa (para que se doble como cuerda)
-func tornado(x: float, z: float) -> Node3D:
-	# v330: embudo grande azul hielo hecho de tramos que se doblan, listones de viento, base de polvo,
-	# surco de pasto arrancado y terrones que suben en espiral; al morir se adelgaza como cuerda y sube
-	var g := Node3D.new(); g.position = Vector3(x, 0, z); add_child(g)
-	var cuerpo := Node3D.new(); g.add_child(cuerpo)
-	var tx: Texture2D = load("res://vfx/pw/tornado.png")
-	var capas := []
-	# [radio arriba, radio abajo, alto, color, opacidad, aditivo, repeticiones, giro]
-	var defs := [[3.4, .45, TOR_H, Color(.75, .92, 1.0), .5, true, 4.0, 9.0], [4.6, .7, TOR_H * .96, Color(.35, .65, .95), .55, false, 3.0, -6.0],
-		[5.8, 1.0, TOR_H * .9, Color(.6, .85, 1.0), .26, true, 2.0, 4.0]]
-	for d in defs:
-		var m := basic(d[3], d[4], d[5], true, tx); m.uv1_scale = Vector3(d[6], 1.0 / TOR_N * 1.6, 1); m.texture_repeat = true
-		var tr := []
-		for i in TOR_N:
-			var f0 := float(i) / TOR_N; var f1 := float(i + 1) / TOR_N; var hs: float = d[2] / TOR_N
-			var r0: float = lerpf(d[1], d[0], pow(f0, 1.25)); var r1: float = lerpf(d[1], d[0], pow(f1, 1.25))
-			var n := Node3D.new(); cuerpo.add_child(n)
-			var c := M(cyl(r1, r0, hs * 1.08, 26, false), m, n, Vector3(0, hs * .5, 0))
-			tr.append({"n": n, "c": c, "f": f0, "hs": hs})
-		capas.append({"tr": tr, "m": m, "giro": d[7], "h": d[2]})
-	# listones de viento: tiras en hélice que giran rápido alrededor
-	var listones := []
-	for li in 4:
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var vueltas := rnd(.9, 1.4); var h0 := rnd(.3, 3.0); var h1 := rnd(8.0, TOR_H * .95); var anch := rnd(.5, .9)
-		var prev_a := Vector3.ZERO; var prev_b := Vector3.ZERO; var prev_al := 0.0
-		for j in 33:
-			var t := float(j) / 32.0; var hh := lerpf(h0, h1, t); var rr := lerpf(1.0, 6.3, pow(hh / TOR_H, 1.2)) * 1.08
-			var an := t * vueltas * TAU; var al := sin(t * PI) * .55
-			var pa := Vector3(cos(an) * rr, hh, sin(an) * rr); var pb := pa + Vector3(0, anch * (.6 + hh / TOR_H), 0)
-			if j > 0:
-				for v in [[prev_a, prev_al], [prev_b, prev_al], [pa, al], [prev_b, prev_al], [pb, al], [pa, al]]:
-					st.set_color(Color(.85, .97, 1.0, v[1])); st.add_vertex(v[0])
-			prev_a = pa; prev_b = pb; prev_al = al
-		var ln := M(st.commit(), vc_mat(true), cuerpo); ln.rotation.y = rnd(0, TAU)
-		listones.append({"n": ln, "v": rnd(7, 11) * (1 if li % 2 == 0 else 1.25)})
-	# base: polvo oscuro que gira + brillo frío, ambos de orillas suaves
-	var qm := QuadMesh.new(); qm.size = Vector2(1, 1); qm.orientation = PlaneMesh.FACE_Y
-	var base_m := basic(Color(.24, .18, .12), .55, false, false, _suave()); var base := M(qm, base_m, g, Vector3(0, .06, 0)); base.scale = Vector3(6.5, 1, 6.5)
-	var luz_m := basic(Color(.5, .85, 1.0), .35, true, false, _suave()); var luz := M(qm, luz_m, g, Vector3(0, .08, 0)); luz.scale = Vector3(5.0, 1, 5.0)
-	for n in [base, luz]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# escombros: pasto y terrones que suben en espiral y salen disparados por arriba
-	var deb := []; var dm := [0x5f8a30, 0x6a8a3a, 0x5a3d22, 0x6b4a2a, 0x4a7a2a, 0x7a5a32]
-	for i in 34:
+static var _tor_mesh: ArrayMesh
+const TOR_COL := Color(.12, .92, 1.0)
+func _tor_malla() -> ArrayMesh:
+	if _tor_mesh: return _tor_mesh
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array(); var A := 44; var H := 46
+	for j in H + 1:
+		for i in A + 1:
+			var a := TAU * i / A; V.append(Vector3(cos(a), float(j) / H * TOR_H, sin(a))); N.append(Vector3(cos(a), 0, sin(a))); U.append(Vector2(float(i) / A, float(j) / H))
+	for j in H:
+		for i in A: var k := j * (A + 1) + i; I.append_array([k, k + A + 1, k + 1, k + 1, k + A + 1, k + A + 2])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_INDEX] = I
+	_tor_mesh = ArrayMesh.new(); _tor_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return _tor_mesh
+func _tor_eje(U: Dictionary, h: float) -> Vector3:   # misma curva que el shader
+	return Vector3((sin(U.t * 2.3 + h * 3.2) * h + sin(U.t * 1.3 + h * 6.0) * .30) * U.dobla + U.cola.x * h + 3.6 * h * h, h * TOR_H + U.levanta, cos(U.t * 1.9 + h * 2.7) * 1.1 * h * U.dobla + U.cola.y * h)
+func _tor_radio(U: Dictionary, h: float) -> float: return (.5 + 3.0 * pow(h, 1.45)) * U.ancho
+func nube_tierra(p: Vector3, tam: float, dur := 1.0, vel := Vector3.ZERO, opac := 1.0) -> void:   # nube simulada, también para caídas
+	var m := _shm("fuego"); m.set_shader_parameter("map", load("res://vfx/tierra_nube.png")); m.set_shader_parameter("lado", 1536.0); m.set_shader_parameter("espejo", 1.0 if randf() < .5 else -1.0)
+	m.set_shader_parameter("adelanto", tam * .3); m.set_shader_parameter("humo", 1.0); m.set_shader_parameter("fuerza", 1.0); m.render_priority = 4
+	var n := M(_quad(), m, null, p); n.scale = Vector3.ONE * tam; n.extra_cull_margin = tam; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fxfn(func(e, dt):
+		var k: float = e.t / dur; m.set_shader_parameter("cuadro", 35.0 * pow(clampf(k, 0, 1), .75)); m.set_shader_parameter("opac", opac * (1.0 - smoothstep(.45, 1.0, k))); n.position += vel * dt * (1.0 - k * .6); return k < 1.0
+	, n)
+func tornado(x: float, z: float) -> Node3D:   # v347: embudo sólido, orilla encendida, rayos y luces que giran, nube de tierra y destello al nacer
+	var g := Node3D.new(); g.position = Vector3(x, 0, z); add_child(g); var tx: Texture2D = load("res://vfx/viento.png"); var capas := []
+	for c in 2:
+		var m := _shm("tornado"); m.set_shader_parameter("viento", tx); m.set_shader_parameter("capa", float(c)); m.set_shader_parameter("alto", TOR_H); m.render_priority = 2 + c
+		var n := M(_tor_malla(), m, g); n.custom_aabb = AABB(Vector3(-12, -1, -12), Vector3(24, 22, 24)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; capas.append(m)
+	var pm := _shm("remolino"); pm.set_shader_parameter("viento", tx); pm.render_priority = 1; var piso := M(_quad(1, true), pm, g, Vector3(0, .07, 0)); piso.scale = Vector3(9, 1, 9)
+	var lm := _shm("brillo"); lm.set_shader_parameter("parado", 0.0); lm.set_shader_parameter("dureza", 1.7); lm.set_shader_parameter("col", Vector3(.05, .55, .65)); lm.render_priority = 0; var luz := M(_quad(1, true), lm, g, Vector3(0, .055, 0)); luz.scale = Vector3(19, 1, 19)
+	var bolas := []
+	for i in 3:
+		var bm := _shm("brillo"); bm.set_shader_parameter("col", Vector3(.35, 1.0, 1.0)); bm.set_shader_parameter("dureza", 2.4); bm.set_shader_parameter("adelanto", 1.5); bm.render_priority = 5
+		var bn := M(_quad(), bm, g); bn.extra_cull_margin = 8; bolas.append({"n": bn, "m": bm, "a": TAU * i / 3, "h": rnd(.08, .6), "v": rnd(5, 8), "f": rnd(0, TAU)})
+	var im := ImmediateMesh.new(); var rm := vc_mat(true); rm.render_priority = 6; var ry := M(im, rm, g); ry.custom_aabb = AABB(Vector3(-12, -1, -12), Vector3(24, 22, 24)); ry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var deb := []; var dm := [lam(0x5f8a30), lam(0x5a3d22), lam(0x4a7a2a), lam(0x4a321c)]
+	for i in 26:
 		var bmsh: Mesh
 		if i % 3: var bx := BoxMesh.new(); bx.size = Vector3(rnd(.25, .45), .06, rnd(.15, .3)); bmsh = bx
-		else: bmsh = poly(rnd(.15, .28), 0)
-		deb.append({"b": M(bmsh, lam(dm[i % 6]), g), "h": rnd(.2, TOR_H), "a": rnd(0, 6.28), "sp": rnd(4, 8), "up": rnd(2.0, 4.5)})
-	g.set_meta("tw", {"cuerpo": cuerpo, "capas": capas, "listones": listones, "base": base, "luz": luz, "base_m": base_m, "luz_m": luz_m, "deb": deb, "surco": 0.0, "t": 0.0})
+		else: calienta(); bmsh = _rocas_m["roca%d" % (i % 3)]
+		var dn := M(bmsh, dm[i % 4], g); if i % 3 == 0: dn.scale = Vector3.ONE * rnd(.14, .28)
+		deb.append({"b": dn, "h": rnd(0, 1), "a": rnd(0, 6.28), "sp": rnd(5, 9), "up": rnd(.16, .36), "o": rnd(.5, 1.6)})
+	g.set_meta("tw", {"capas": capas, "piso": pm, "pn": piso, "luz": lm, "bolas": bolas, "im": im, "deb": deb, "surco": 0.0, "polvo": 0.0, "rt": 0.0, "t": 0.0, "dobla": 1.0, "cola": Vector2.ZERO, "levanta": 0.0, "ancho": .3, "fin": false})
+	var P := Vector3(x, 0, z)   # entrada: destello del que sale ya girando
+	destello(P + Vector3(0, 4.0, 0), 20.0, .34, Color(.30, 1.0, 1.0), 1.7, 1.6); luz_piso(P, 26.0, .6, Color(.10, .75, .85), .9); chispazos(P + Vector3(0, 1, 0), 26, 8.0, 20.0, Color(.35, 1.0, 1.1), .6)
+	mfx.fb("onda", Vector3(x, .12, z), 12.0, .4, {"ground": true, "tint": Color(.5, 1.0, 1.0)})
+	for i in 4: var a := TAU * i / 4 + rnd(-.4, .4); nube_tierra(P + Vector3(cos(a) * 1.6, .7, sin(a) * 1.6), 6.5, 1.1, Vector3(cos(a), .2, sin(a)) * 3.5)
 	return g
 func tornado_upd(e, dt: float) -> void:
 	var g: Node3D = e.mesh
 	if not (g is Node3D) or not is_instance_valid(g): return
 	g.position = Vector3(e.x, 0, e.z); var U: Dictionary = g.get_meta("tw"); U.t += dt
-	var esc: float = clampf(float(e.esc), 0, 1); var muere: bool = int(e.fase) == 2
-	var ancho: float = lerpf(.12, 1.0, esc) if muere else (.3 + .7 * esc)   # al morir: se adelgaza como cuerda
-	var levanta: float = (1.0 - esc) * 4.5 if muere else 0.0                   # la base se despega del piso
-	var dobla: float = 1.0 + (1.0 - esc) * 2.5 if muere else 1.0               # y se tuerce más
-	var cu: Node3D = U.cuerpo
-	cu.position.y = levanta
-	# cada tramo se desplaza siguiendo una curva que ondula (se dobla como cuerda) y gira
-	for c in U.capas:
-		for t in c.tr:
-			var f: float = t.f; var y: float = f * c.h
-			var off := Vector3(sin(U.t * 2.3 + f * 3.2) * 1.1 * f + sin(U.t * 1.3 + f * 6.0) * .35, 0, cos(U.t * 1.9 + f * 2.7) * 1.0 * f) * dobla
-			off += Vector3(-e.vx, 0, -e.vz) * .18 * f   # la punta se queda atrás al avanzar
-			t.n.position = Vector3(off.x, y, off.z)
-			t.n.scale = Vector3(ancho * (1.0 + .05 * sin(U.t * 8.0 + f * 9.0)), 1, ancho * (1.0 + .05 * cos(U.t * 7.0 + f * 9.0)))
-			t.n.rotation.y += dt * c.giro
-		c.m.uv1_offset.y -= dt * 1.4
-		if not c.m.has_meta("a0"): c.m.set_meta("a0", c.m.albedo_color.a)
-		c.m.albedo_color.a = float(c.m.get_meta("a0")) * (lerpf(.4, 1.0, esc) if muere else 1.0)
-	for L in U.listones:
-		L.n.rotation.y += dt * L.v; L.n.scale = Vector3(ancho, 1, ancho) * (1.0 + .08 * sin(U.t * 5.0 + L.v))
-		L.n.position = Vector3(sin(U.t * 2.3) * .5, 0, cos(U.t * 1.9) * .5) * dobla
-	var piso: float = 0.0 if muere else esc
-	var bs: float = 6.5 * (.4 + .6 * (esc if muere else piso)); U.base.rotation.y += dt * 4.0; U.base.scale = Vector3(bs, 1, bs)
-	U.base_m.albedo_color.a = .55 * (esc if muere else piso)
-	U.luz.scale = Vector3(5.0, 1, 5.0) * (1.0 + .08 * sin(U.t * 9.0)); U.luz_m.albedo_color.a = .35 * (esc if muere else piso)
+	var esc: float = clampf(float(e.esc), 0, 1); var muere: bool = int(e.fase) == 2; var P := g.position
+	U.ancho = lerpf(.10, 1.0, pow(esc, .8)) if muere else (.45 + .55 * esc); U.levanta = pow(1.0 - esc, 1.5) * 5.0 if muere else 0.0
+	U.dobla = 1.0 + (1.0 - esc) * 3.0 if muere else 1.0; U.cola = U.cola.lerp(Vector2(-e.vx, -e.vz) * .75, minf(1, dt * 3))
+	var pulso := pow(maxf(0, sin(U.t * 5.2)), 6.0) * .9 + (.5 * (1.0 - esc) if muere else 0.0)
+	for m in U.capas:
+		for q in [["t", U.t], ["ancho", U.ancho], ["levanta", U.levanta], ["dobla", U.dobla], ["cola", U.cola], ["pulso", pulso], ["vida", minf(1.0, esc * 1.6)]]: m.set_shader_parameter(q[0], q[1])
+	var pk := esc; U.piso.set_shader_parameter("t", U.t); U.piso.set_shader_parameter("k", pk); U.luz.set_shader_parameter("k", (.55 + .8 * pulso) * esc)
+	for q in U.bolas:   # luces que giran alrededor y se encienden por turnos
+		q.a += dt * q.v; q.h = clampf(q.h + sin(U.t * .9 + q.f) * dt * .25, .05, .72); var rr := _tor_radio(U, q.h) + .7
+		q.n.position = _tor_eje(U, q.h) + Vector3(cos(q.a) * rr, 0, sin(q.a) * rr); var br := pow(maxf(0, sin(U.t * 3.1 + q.f)), 2.5); q.n.scale = Vector3.ONE * (3.0 + 5.0 * br); q.m.set_shader_parameter("k", (.25 + 1.25 * br) * esc)
+	U.rt -= dt   # rayos que corren alrededor: se redibujan unas 16 veces por segundo
+	if U.rt <= 0:
+		U.rt = .06; var im: ImmediateMesh = U.im; im.clear_surfaces(); var cam := get_viewport().get_camera_3d(); var vis: Vector3 = (cam.global_position - P).normalized() if cam else Vector3.UP
+		im.surface_begin(Mesh.PRIMITIVE_TRIANGLES); var hay := false
+		for r in 3:
+			if randf() < .3 or esc < .3: continue
+			hay = true; var a0 := rnd(0, TAU); var h0 := rnd(.03, .55); var arco := rnd(1.2, 3.2) * (1 if randf() < .5 else -1); var sube := rnd(-.10, .22); var pr := Vector3.ZERO; var n := 11
+			for j in n:
+				var k := float(j) / (n - 1); var h := clampf(h0 + sube * k + rnd(-.018, .018), 0, .8); var rr := _tor_radio(U, h) * 1.12 + rnd(-.05, .35); var a := a0 + arco * k
+				var q := _tor_eje(U, h) + Vector3(cos(a) * rr, 0, sin(a) * rr)
+				if j > 0:
+					var sd := (q - pr).cross(vis).normalized(); var w := sin(k * PI) + .15
+					for L in [[.34, Color(.10, .75, .85, .40)], [.075, Color(1, 1, 1, 1)]]:
+						var s2: Vector3 = sd * L[0] * w
+						im.surface_set_color(L[1]); im.surface_add_vertex(pr + s2); im.surface_add_vertex(pr - s2); im.surface_add_vertex(q + s2); im.surface_add_vertex(pr - s2); im.surface_add_vertex(q - s2); im.surface_add_vertex(q + s2)
+				pr = q
+		if not hay:
+			for q in 3: im.surface_set_color(Color(0, 0, 0, 0)); im.surface_add_vertex(Vector3.ZERO)
+		im.surface_end()
 	for d in U.deb:
-		d.a += dt * d.sp; d.h += dt * d.up
-		var rr: float = (.8 + d.h * .42) * ancho
-		if d.h > TOR_H:   # sale disparado por arriba y vuelve a empezar abajo
-			part(e.x + cos(d.a) * rr, d.h + levanta, e.z + sin(d.a) * rr, cos(d.a) * 6, rnd(2, 5), sin(d.a) * 6, [0x5f8a30, 0x5a3d22][randi() % 2], rnd(.3, .5), 14, rnd(.8, 1.4))
-			d.h = .2
-		d.b.visible = esc > .2
-		d.b.position = Vector3(cos(d.a) * rr + sin(U.t * 2.3 + d.h / TOR_H * 3.2) * 1.1 * d.h / TOR_H, d.h + levanta, sin(d.a) * rr); d.b.rotation.x += dt * 9; d.b.rotation.y += dt * 7
-	# arranca pasto: surco de tierra por donde pasa + puños de pasto y terrones
-	if not muere and esc > .5:
-		U.surco += dt
+		d.a += dt * d.sp; d.h += dt * d.up; var rr: float = _tor_radio(U, minf(d.h, 1.0)) + d.o
+		if d.h > .85:   # sale disparado y vuelve a empezar abajo
+			var pp := P + _tor_eje(U, .85); part(pp.x + cos(d.a) * rr, pp.y, pp.z + sin(d.a) * rr, -sin(d.a) * 9, rnd(1, 4), cos(d.a) * 9, [0x5f8a30, 0x5a3d22][randi() % 2], rnd(.4, .6), 14, rnd(.8, 1.4)); d.h = 0.0
+		d.b.visible = esc > .3; d.b.position = _tor_eje(U, d.h) + Vector3(cos(d.a) * rr, .2, sin(d.a) * rr); d.b.rotation.x += dt * 9; d.b.rotation.y += dt * 7
+	if not muere and esc > .4:
+		U.surco += dt; U.polvo += dt
 		if U.surco > .09:
-			U.surco = 0.0; _tierra(e.x + rnd(-.25, .25), e.z + rnd(-.25, .25), atan2(e.vx, e.vz))
-			if randf() < .35: terrones(e.x, e.z, 1.5, 3, 7.0, 3.0)
-		if randf() < .6:
-			var a2 := rnd(0, TAU); part(e.x + cos(a2) * 1.6, .2, e.z + sin(a2) * 1.6, -sin(a2) * 6, rnd(2, 5), cos(a2) * 6, [0x5f8a30, 0x4a7a2a, 0x7a5a32][randi() % 3], rnd(.35, .7), 6, rnd(.5, .9))
-	# escarcha y destellos fríos alrededor
-	if randf() < .4 * esc:
-		var a := rnd(0, TAU); var h := rnd(1.0, TOR_H * .9); var rr2 := (.8 + h * .42) * ancho
-		part(e.x + cos(a) * rr2, h + levanta, e.z + sin(a) * rr2, rnd(-2, 2), rnd(-1, 2), rnd(-2, 2), [0xffffff, 0xbff6ff][randi() % 2], rnd(.15, .3), 0, rnd(.3, .55))
-
+			U.surco = 0.0
+			if not U.has("ras") or not U.ras.vivo:
+				U.ras = rastro(0, 11.0, .6); U.ras.m.set_shader_parameter("map", load("res://vfx/rastro_ancho.png")); U.ras.m.set_shader_parameter("metros", .5); U.ras.m.set_shader_parameter("tierra", Color(.33, .235, .18))
+			U.ras.punto(e.x, e.z, 5.6 + .7 * sin(U.t * 3.0))   # tierra revuelta, ancha
+			if randf() < .4: terrones(e.x, e.z, 1.8, 3, 8.0, 3.5)
+		if U.polvo > .17:   # nube de tierra alrededor de la base
+			U.polvo = 0.0; var a := rnd(0, TAU); nube_tierra(P + Vector3(cos(a) * 1.5, .6, sin(a) * 1.5), rnd(4.5, 6.5), 1.0, Vector3(-sin(a) * 4.0 + cos(a) * 1.5, .5, cos(a) * 4.0 + sin(a) * 1.5), .85)
+	if muere and esc < .22 and not U.fin:   # final: latigazo de luz y aros de viento
+		U.fin = true; var top := P + _tor_eje(U, .5); destello(top, 13.0, .3, Color(.35, 1.0, 1.0), 1.7, 1.7); luz_piso(P, 18.0, .5, Color(.10, .75, .85), .8); chispazos(top, 30, 8.0, 20.0, Color(.35, 1.0, 1.1), .6); nube_tierra(P + Vector3(0, .7, 0), 8.0, 1.2)
 # ---------------- meteorito ----------------
 func meteor(x: float, y: float, z: float) -> Node3D:
 	# v325: roca facetada en llamas: bola de fuego que se agita alrededor, cola de fuego y humo (cuadros animados),
@@ -962,6 +902,14 @@ func calienta() -> void:   # se carga todo al empezar el partido para que la pri
 		var g: Node = load("res://vfx/rocas.glb").instantiate()
 		for n in g.find_children("*", "MeshInstance3D", true, false): _rocas_m[String(n.name)] = n.mesh
 		g.free()
+	if not _tibio: _tibio = true; _precalienta.call_deferred()
+var _tibio := false
+func _precalienta() -> void:   # v355: dibuja cada efecto una vez, diminuto, para que el primer golpe no trabe
+	for q in ["filos", "medialuna", "brillo", "fuego", "quemado", "brasa"]:
+		var n := M(_quad(.004), _shm(q), null, Vector3(0, .4, 0)); fxfn(func(e, _dt): return e.t < .15, n)
+	for q in ["chispa", "ascua", "vaho"]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(.004); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); mm.set_instance_color(0, Color(1, 1, 1, .01))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _shm(q); mi.position = Vector3(0, .4, 0); add_child(mi); fxfn(func(e, _dt): return e.t < .15, mi)
 func _quad(sz := 1.0, piso := false) -> QuadMesh:
 	var q := QuadMesh.new(); q.size = Vector2(sz, sz)
 	if piso: q.orientation = PlaneMesh.FACE_Y
@@ -989,14 +937,14 @@ func quemado(p: Vector3, R: float, vida: float, brasas := 2.0, col := Color(1.0,
 	var n := M(_quad(1, true), m, null, Vector3(p.x, .022 + randf() * .006, p.z)); n.rotation.y = randf() * TAU; n.scale = Vector3(R * 2, 1, R * 2)
 	fxfn(func(e, _dt): var t: float = e.t; m.set_shader_parameter("calor", clampf(1.0 - t / brasas, 0, 1)); m.set_shader_parameter("vida", minf(minf(1.0, .45 + t * 5.0), clampf((vida - t) / (vida * .45), 0, 1))); return t < vida, n)
 	return n
-func chispazos(p: Vector3, n: int, v0: float, v1: float, col: Color, vida := .7, dir := Vector3.ZERO) -> void:
+func chispazos(p: Vector3, n: int, v0: float, v1: float, col: Color, vida := .7, dir := Vector3.ZERO, tapa := 0.0, gordo := 1.0) -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("chispa"); m.render_priority = 7; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-30, -5, -30), Vector3(60, 40, 60)); mi.position = p
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("chispa"); m.set_shader_parameter("tapa", tapa); m.render_priority = 7; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-30, -5, -30), Vector3(60, 40, 60)); mi.position = p
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
 	for i in n:
 		var a := rnd(0, TAU); var el := rnd(.05, 1.15); var d := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el))
 		if dir != Vector3.ZERO: d = (d + dir * 1.3).normalized()
-		L.append([d * .3, d * rnd(v0, v1), vida * rnd(.45, 1.0), rnd(.10, .20)])
+		L.append([d * .3, d * rnd(v0, v1), vida * rnd(.45, 1.0), rnd(.10, .20) * gordo])
 	fxfn(func(e, dt):
 		var cam := get_viewport().get_camera_3d(); var vista: Vector3 = (cam.global_position - p).normalized() if cam else Vector3.UP; var vivo := false
 		for i in n:
@@ -1452,7 +1400,6 @@ func spike_upd(e, dt: float) -> void:
 		for k in 8:   # salpica pasto y tierra a los lados
 			var sd := (1.0 if k % 2 == 0 else -1.0); var lat := Vector2(-dir.y, dir.x) * sd * rnd(1.5, 4.0) - dir * rnd(0, 2)
 			part(e.x, .2, e.z, lat.x, rnd(2, 5), lat.y, [0x5f8a30, 0x4a7a2a, 0x6b4a2a, 0x7cab42][k % 4], rnd(.4, .8), 14, rnd(.5, 1.0))
-		_surco(e.x - dir.x * .6, e.z - dir.y * .6, atan2(dir.x, dir.y))
 	m.position = Vector3(e.x + S.tilt.x * .3, 1.8 + hop, e.z + S.tilt.y * .3)
 	b.rotation.x += e.vz * dt / 1.8 * (1.0 + .4 * sin(S.ph * 5.0)); b.rotation.z -= e.vx * dt / 1.8 * (1.0 + .4 * cos(S.ph * 4.0))
 	m.rotation = Vector3(S.tilt.y * .5, 0, -S.tilt.x * .5)
@@ -1461,65 +1408,209 @@ func spike_upd(e, dt: float) -> void:
 		gl.modulate.a = clampf((up - .8) * 6.0, 0, 1)
 	# surco continuo entre golpes
 	var pos := Vector2(e.x, e.z)
-	if pos.distance_to(S.last) > .45:
-		var d2: Vector2 = (pos - S.last).normalized(); _surco(e.x, e.z, atan2(d2.x, d2.y), .55); S.last = pos
-# pedazo de surco: tierra al descubierto con orillas de pasto arrancado; se desvanece en ~6 s
-func _surco(x: float, z: float, ang: float, k := 1.0) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var w := .55 * k; var l := .5
-	var pts := [Vector3(-w, 0, -l), Vector3(w, 0, -l), Vector3(w * rnd(.7, 1.2), 0, l), Vector3(-w * rnd(.7, 1.2), 0, l)]
-	var ci := Color(.32, .21, .11, .85); var co := Color(.28, .2, .1, 0)
-	var cen := Vector3(0, 0, 0)
-	for i in 4:
-		var a: Vector3 = pts[i]; var b: Vector3 = pts[(i + 1) % 4]
-		st.set_color(ci); st.add_vertex(cen); st.set_color(co if i % 2 == 0 else ci * Color(1, 1, 1, .5)); st.add_vertex(a); st.set_color(co); st.add_vertex(b)
-	var mm := vc_mat(); var d := M(st.commit(), mm, null, Vector3(x, .02 + randf() * .004, z)); d.rotation.y = ang
-	if k >= 1.0:   # matita de pasto arrancado a un lado
-		var tf := BoxMesh.new(); tf.size = Vector3(.22, .06, .16); var lm := lam(0x5f8a30)
-		var t := M(tf, lm, null, Vector3(x + rnd(-.7, .7), .04, z + rnd(-.7, .7))); t.rotation = Vector3(rnd(-.5, .5), rnd(0, 3), rnd(-.5, .5))
-		fxfn(func(e, dt): return e.t < 6.0, t)
-	fxfn(func(e, dt):
-		mm.albedo_color.a = clampf((6.0 - e.t) / 2.0, 0, 1); return e.t < 6.0
-	, d)
+	if not S.has("ras"): S.ras = rastro(0, 7.0, .4)
+	(S.ras as Rastro).punto(e.x, e.z, 1.9 + .5 * sin(S.ph * 5.0)); S.last = pos   # v346: surco continuo que se ensancha en cada pico
 func spike_break(x: float, z: float) -> void:
 	mv.psfx("bolapicosx")
 	for i in 18:
 		var a := rnd(0, TAU); var s := rnd(3, 9); part(x, 1.2, z, cos(a) * s, rnd(2, 7), sin(a) * s, 0xd8dde8 if i % 3 else 0x4a4f5e, rnd(.6, 1), 16, rnd(.8, 1.6))
+	var P := Vector3(x, 0, z); destello(P + Vector3(0, 1.2, 0), 5.0, .16, Color(1, .95, .8), 1.4); chispazos(P + Vector3(0, 1.0, 0), 24, 7.0, 18.0, Color(1.0, .75, .35), .55); terrones(x, z, .9, 9, 6.5, 4.0); quemado(P, 1.9, 7.0, .8)
+# ---------------- marcas continuas (v346) ----------------
+class Rastro:
+	var nodo: MeshInstance3D; var m: ShaderMaterial; var pts := []; var largo := 0.0; var paso := .35; var t := 0.0; var vivo := true; var vida := 7.0; var ult := 0.0; var y := .03; var sucio := false
+	func punto(x: float, z: float, ancho: float, fuerza := 1.0) -> void:
+		var q := Vector2(x, z)
+		if pts.size() > 0:
+			var d: float = q.distance_to(pts[-1][0])
+			if d < paso: return
+			if d > 5.0: vivo = false; return   # brincó de lugar (saque): no se estira por toda la cancha
+			largo += d
+		pts.append([q, ancho, t, fuerza, largo]); ult = t; sucio = true
+	func malla() -> void:
+		sucio = false; var n := pts.size()
+		if n < 2: return
+		var V := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedColorArray(); var I := PackedInt32Array()
+		for i in n:
+			var a: Vector2 = pts[maxi(i - 1, 0)][0]; var b: Vector2 = pts[mini(i + 1, n - 1)][0]; var d := (b - a).normalized(); var lat := Vector2(-d.y, d.x); var P: Array = pts[i]
+			var punta: float = 0.0 if i == 0 or (i == n - 1) else (.8 if i == 1 or i == n - 2 else 1.0)   # arranca y termina en punta
+			var w: float = P[1] * .5 * (.35 + .65 * punta)
+			for sg in [-1.0, 1.0]:
+				var e: Vector2 = P[0] + lat * w * sg; e.x = clampf(e.x, -Sim.L, Sim.L); e.y = clampf(e.y, -Sim.HW, Sim.HW)
+				V.append(Vector3(e.x, y, e.y)); U.append(Vector2(P[4] / 5.0, .5 + .5 * sg)); C.append(Color(P[2] / 100.0, 0, 0, P[3] * (1.0 if punta > 0 else 0.0)))
+			if i > 0: var k := i * 2; I.append_array([k - 2, k - 1, k, k - 1, k + 1, k])
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
+		var am := nodo.mesh as ArrayMesh; am.clear_surfaces(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+func rastro(tipo: int, vida: float, paso := .35, enfria := 1.6) -> Rastro:   # 0 zanja de tierra, 1 quemado
+	var R := Rastro.new(); R.m = _shm("rastro"); R.vida = vida; R.paso = paso; R.y = (.028 if tipo == 1 else .036) + randf() * .005
+	R.m.set_shader_parameter("map", load("res://vfx/rastro.png")); R.m.set_shader_parameter("tipo", float(tipo)); if arena and arena.E.has("tierra_col"): R.m.set_shader_parameter("tierra", Color(arena.E.tierra_col))   # v364: tierra del color de la arena
+	R.m.set_shader_parameter("vida", vida); R.m.set_shader_parameter("vida", vida); R.m.set_shader_parameter("enfria", enfria); R.m.render_priority = -1 if tipo == 1 else 0
+	R.nodo = M(ArrayMesh.new(), R.m); R.nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.nodo.custom_aabb = AABB(Vector3(-40, -1, -25), Vector3(80, 3, 50)); var off := randf()
+	R.largo = off * 5.0
+	fxfn(func(e, _dt):
+		R.t = e.t; R.m.set_shader_parameter("ahora", e.t)
+		if R.sucio: R.malla()
+		if e.t - R.ult > 30.0: R.vivo = false
+		return e.t - R.ult < vida
+	, R.nodo)
+	return R
+# súper tiro y tiro fuerte: el balón va abriendo una zanja, con pasto quemado a los lados y tierra que salta a la orilla
+var _tiro := {}
+func tiro_marca(x: float, z: float, dx: float, dz: float, sup: bool) -> void:
+	var l := maxf(.01, sqrt(dx * dx + dz * dz)); var d := Vector3(dx / l, 0, dz / l); var P := Vector3(x, 0, z)
+	_tiro = {"q": rastro(1, 9.0 if sup else 5.0, .5, 1.9 if sup else .9), "z": rastro(0, 8.0, .4) if sup else null, "sup": sup, "x0": x, "z0": z, "max": 60.0 if sup else 6.5}
+	destello(P + Vector3(0, .5, 0), 5.0 if sup else 3.0, .16, Color(1, .92, .7), 1.3); chispazos(P + Vector3(0, .3, 0), 22 if sup else 9, 6.0, 17.0, Color(1.0, .5, .14), .5, -d)
+	terrones(x, z, .6, 9 if sup else 4, 6.5, 3.0); luz_piso(P, 7.0 if sup else 4.0, .35, Color(1.0, .55, .2), .6)
+func tiro_tick(b, dt: float) -> void:
+	if _tiro.is_empty(): return
+	var x: float = b.x; var z: float = b.z; var r := sqrt((x - _tiro.x0) ** 2 + (z - _tiro.z0) ** 2); var S: bool = _tiro.sup
+	if b.owner or b.gk or r > _tiro.max or absf(x) > Sim.L or not _tiro.q.vivo or (S and not b.super and r > 1.0): _tiro = {}; return
+	var k := clampf(r / 3.0, 0, 1); var alto := clampf(1.0 - maxf(0, float(b.y) - (2.6 if S else 1.2)) / 2.0, .0, 1)   # si se eleva, deja de rascar
+	if S:
+		_tiro.q.punto(x, z, lerpf(.9, 2.7, k), alto); _tiro.z.punto(x, z, lerpf(.55, 1.15, k), alto)
+		if alto > .4:
+			if randf() < dt * 26.0: terrones(x, z, .5, 2, 4.5, 4.0)
+			if randf() < dt * 30.0: chispazos(Vector3(x, .2, z), 3, 3.0, 9.0, Color(1.0, .45, .1), .45)
+	else: _tiro.q.punto(x, z, lerpf(1.5, .6, clampf(r / 6.5, 0, 1)), alto * (1.0 - smoothstep(4.5, 6.5, r) * .5))
+func rayo_marca(x: float, z: float) -> void:   # el rayo deja ramas quemadas en el pasto, azules al principio
+	var P := Vector3(x, 0, z); var n := quemado(P, 3.4, 9.0, 1.5, Color(.35, .80, 1.0)); (n.material_override as ShaderMaterial).set_shader_parameter("map", load("res://vfx/marca_rayo.png"))
+	destello(P + Vector3(0, 1.0, 0), 8.0, .18, Color(.65, .92, 1.0), 1.7); luz_piso(P, 11.0, .5, Color(.25, .65, 1.0), .9)
+	chispazos(P + Vector3(0, .3, 0), 26, 7.0, 19.0, Color(.45, .85, 1.2), .55); terrones(x, z, .6, 6, 6.0, 2.5)
+	mfx.fb("humo", Vector3(x, 1.0, z), 2.2, 1.1, {"delay": .12, "tint": Color(.35, .36, .40, .55), "fade": true})
 
 # ---------------- golpes y barridas (v343) ----------------
-func golpe(x: float, z: float, dx: float, dz: float, fz: float, fuego: bool) -> void:
-	mfx.fb("onda", Vector3(x, .1, z), 2.6 + 1.6 * fz, .3, {"ground": true, "tint": Color(1, .97, .85)})
-	terrones(x, z, .5, int(5 + 5 * fz), 5.0 + 2.0 * fz, 3.0)
-	for i in int(8 + 8 * fz):   # líneas de fuerza hacia donde salió el golpe
-		var a := atan2(dz, dx) + rnd(-.8, .8); var v := rnd(5, 12) * fz
-		part(x, rnd(.6, 1.5), z, cos(a) * v, rnd(.5, 4), sin(a) * v, 0xfff2c0, rnd(.15, .32), 8, rnd(.5, .95))
-	for i in 6: part(x + rnd(-.3, .3), .2, z + rnd(-.3, .3), dx * 3 + rnd(-2, 2), rnd(2, 5), dz * 3 + rnd(-2, 2), 0x7cc84a, .6, 14, rnd(.4, .7))
-	if fuego:   # entrada cargada: llamarada
-		var cs := [0xffe066, 0xffa020, 0xff5a1a]
-		mfx.fb("impacto", Vector3(x, 1.1, z), 2.6 + fz, .22, {"tint": Color("#ff9a3a")})
-		for i in 26: var a := rnd(0, TAU); var v := rnd(2, 8); part(x, rnd(.4, 1.6), z, cos(a) * v + dx * 4, rnd(1, 6), sin(a) * v + dz * 4, cs[i % 3], rnd(.25, .55), 2, rnd(.7, 1.3))
-static var _raya_t: ImageTexture
-func _raya_tex() -> ImageTexture:   # tierra raspada: oscura al centro, orilla despareja
-	if _raya_t: return _raya_t
-	var n := FastNoiseLite.new(); n.seed = 7; n.frequency = .06; var im := Image.create(128, 32, true, Image.FORMAT_RGBA8)
-	for y in 32:
-		for px in 128:
-			var v := absf(y - 15.5) / 15.5; var u := px / 127.0; var r := n.get_noise_2d(px * 1.0, y * 3.0)
-			var a := (1.0 - smoothstep(.45, .85, v + r * .5)) * smoothstep(0.0, .12, u + r * .08) * (1.0 - smoothstep(.93, 1.0, u - r * .05))
-			var c := Color(.20, .125, .06).lerp(Color(.34, .23, .12), clampf(.5 + r * 1.4, 0, 1)); im.set_pixel(px, y, Color(c, a * .88))
-	im.generate_mipmaps(); _raya_t = ImageTexture.create_from_image(im); return _raya_t
-func raya(p) -> void:   # marca de la barrida en el pasto: crece mientras barre y se borra en 6 s
-	var x0: float = p.x; var z0: float = p.z; var q := PlaneMesh.new(); q.size = Vector2(1, .8)
-	var m := StandardMaterial3D.new(); m.albedo_texture = _raya_tex(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.render_priority = -2
-	var n := M(q, m, null, Vector3(x0, .035, z0)); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false
-	var S := {"fin": -1.0, "nx": 0.0}
-	fxfn(func(e, _dt):
-		if S.fin < 0:
-			var dx: float = p.x - x0; var dz: float = p.z - z0; var l := sqrt(dx * dx + dz * dz)
-			if l > 11.0: S.fin = e.t; return true
-			if l > .4: n.visible = true; n.position = Vector3(x0 + dx / 2, .035, z0 + dz / 2); n.rotation.y = -atan2(dz, dx); n.scale = Vector3(l, 1, 1)
-			if randf() < .7: part(p.x, .15, p.z, -dx * .3 + rnd(-1, 1), rnd(1.5, 3.5), -dz * .3 + rnd(-1, 1), [0x5a3a1c, 0x7cc84a][randi() % 2], .5, 12, rnd(.35, .7))
-			if p.act != "slide" or e.t > 1.0: S.fin = e.t
-			return true
-		var k: float = (e.t - S.fin) / 6.0; m.albedo_color.a = 1.0 - smoothstep(.55, 1.0, k); return k < 1.0
+# v355: el golpe en 3 niveles. 1 roce: estrellita y chispas. 2 golpe: estrella, resplandor, chispas hacia donde salió. 3 fuerte: dos estrellas, luz en el pasto y brasas que se apagan en el piso
+func golpe(x: float, z: float, dx: float, dz: float, fz: float, nivel: int, y := 1.15) -> void:
+	estalla(Vector3(x, y, z), Vector3(dx, 0, dz), nivel, fz); caida_pasto(x, z, Vector3(dx, 0, dz).normalized(), clampf(.22 * nivel * fz, 0.0, .8))
+func estalla(P: Vector3, d: Vector3, nivel: int, _fz := 1.0) -> void: impacto(P, -d, d, nivel, Color(1.0, .80, .36))
+# ---------------- v388: golpe de luz ----------------
+# ent = por dónde venía, sal = a dónde salió. nivel 0 toque, 1 agarre, 2 golpe, 3 golpe fuerte
+func impacto(P: Vector3, ent: Vector3, sal: Vector3, nivel: int, col := Color(1.0, .88, .44)) -> void:
+	var N := clampi(nivel, 0, 3); var tam: float = [1.6, 2.6, 4.0, 5.4][N]; var cam := get_viewport().get_camera_3d(); var B := cam.global_basis if cam else Basis()
+	var e := ent.normalized() if ent.length() > .5 else Vector3.ZERO; var o := sal.normalized() if sal.length() > .5 else -e
+	if e.dot(o) > .7: o = -e   # se quedó en las manos: la luz brinca hacia afuera
+	var m := _shm("filos"); m.set_shader_parameter("semilla", rnd(0, 50)); m.set_shader_parameter("cuantos", [8.0, 10.0, 13.0, 16.0][N]); m.set_shader_parameter("tinte", Vector3(col.r, col.g, col.b)); m.set_shader_parameter("hacia", Vector2(o.dot(B.x), o.dot(B.y)) * .8); m.render_priority = 8
+	var n := M(_quad(), m, null, P); n.scale = Vector3.ONE * tam; n.extra_cull_margin = tam; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var dur: float = [.12, .15, .19, .24][N]
+	fxfn(func(q, _dt): m.set_shader_parameter("k", minf(q.t / dur, 1.0)); return q.t < dur, n)
+	_agujas(P, o, [2, 4, 7, 11][N], [7.0, 9.0, 13.0, 18.0][N], [.18, .30, .42, .55][N], col, .75 + .15 * N)
+	if N >= 1: luz_piso(P, tam * 1.25, .12 + .05 * N, col, .16 + .13 * N)
+	if N >= 2:
+		var g := rnd(0, TAU)
+		for i in 2: _medialuna(P, tam * (.52 if i == 0 else .40), .17 + .05 * N, g + PI * i + rnd(-.4, .4), rnd(7.0, 10.0), col, B, .02 * i)
+		_vaho(P + e * .25, e if e != Vector3.ZERO else o, 3 + N, .66 + .14 * N)
+func _medialuna(P: Vector3, tam: float, dur: float, a0: float, w: float, col: Color, B: Basis, espera: float) -> void:
+	var m := _shm("medialuna"); m.set_shader_parameter("semilla", rnd(0, 50)); m.set_shader_parameter("tinte", Vector3(col.r, col.g, col.b)); m.set_shader_parameter("abre", rnd(.80, 1.20)); m.render_priority = 9
+	var n := M(_quad(), m, null, P + B.z * .5); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = tam; n.visible = false
+	var ej := (B.z + B.x * rnd(-.55, .55) + B.y * rnd(.1, .7)).normalized(); var x := B.y.cross(ej).normalized(); var base := Basis(x, ej.cross(x), ej)   # cada una en su plano: se ven en tercera dimensión
+	fxfn(func(q, _dt):
+		var t: float = q.t - espera
+		if t < 0: return true
+		var k := minf(t / dur, 1.0); n.visible = true; m.set_shader_parameter("k", k); var ab := 1.0 - pow(1.0 - k, 3.0)
+		n.basis = base * Basis(Vector3(0, 0, 1), a0 + w * ab * dur * 1.6) * Basis().scaled(Vector3.ONE * tam * (.72 + .38 * ab)); return t < dur
 	, n)
+func _agujas(P: Vector3, dir: Vector3, n: int, v: float, vida: float, col: Color, gordo: float) -> void:   # rayitas largas: salen disparadas, se frenan y se encogen
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("chispa"); m.set_shader_parameter("tapa", .85); m.render_priority = 7; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-20, -5, -20), Vector3(40, 30, 40)); mi.position = P
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
+	for i in n:
+		var a := rnd(0, TAU); var el := rnd(-.15, .95); var d := (Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) + dir * (.9 if i % 3 else -.2)).normalized(); L.append([d * rnd(.3, .6), d * v * rnd(.55, 1.25), vida * rnd(.55, 1.0), rnd(.045, .085) * gordo])
+	fxfn(func(q, dt):
+		var cam := get_viewport().get_camera_3d(); var vista: Vector3 = (cam.global_position - P).normalized() if cam else Vector3.UP; var vivo := false
+		for i in n:
+			var z: Array = L[i]; var k: float = q.t / z[2]
+			if k >= 1.0: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); continue
+			vivo = true; var u: Vector3 = z[1]; z[1] = u * exp(-5.5 * dt) + Vector3(0, -2.0 * dt, 0); z[0] += u * dt; var pos: Vector3 = z[0]
+			if pos.y + P.y < .06: pos.y = .06 - P.y
+			var y := u.normalized(); var x := y.cross(vista).normalized(); var l := (.55 + u.length() * .085) * (1.0 - k * .75)
+			mm.set_instance_transform(i, Transform3D(Basis(x * float(z[3]) * (1.0 - .55 * k), y * l, vista), pos)); mm.set_instance_color(i, Color(col.r, col.g, col.b, 1.0 - smoothstep(.55, 1.0, k)))
+		return vivo
+	, mi)
+func _vaho(P: Vector3, dir: Vector3, n: int, tam: float, fuerza := .62) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("vaho"); m.render_priority = 4; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-8, -4, -8), Vector3(16, 12, 16)); mi.position = P; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
+	for i in n:
+		var a := rnd(0, TAU); L.append([Vector3(cos(a), rnd(-.5, .8), sin(a)) * .45, dir * rnd(1.5, 7.0) + Vector3(cos(a) * 3.4, rnd(-.6, 3.0), sin(a) * 3.0), rnd(.45, .80), tam * rnd(.7, 1.25), randf()])
+	fxfn(func(q, dt):
+		var vivo := false
+		for i in n:
+			var z: Array = L[i]; var k: float = q.t / z[2]
+			if k >= 1.0: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); continue
+			vivo = true; var u: Vector3 = z[1]; z[1] = u * exp(-5.0 * dt) + Vector3(0, 1.1 * dt, 0); z[0] += u * dt; var w: float = z[3] * (.55 + .75 * (1.0 - pow(1.0 - k, 2.5)))
+			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * w), z[0])); mm.set_instance_color(i, Color(z[4], k, 1.0 - smoothstep(.0, .28, k), fuerza * smoothstep(0.0, .06, k)))
+		return vivo
+	, mi)
+static var _brizna_g: ArrayMesh = null
+static var _brizna_m: StandardMaterial3D = null
+func _brizna() -> ArrayMesh:   # brizna de pasto: delgada, con punta y tantito doblada
+	if _brizna_g: return _brizna_g
+	_brizna_m = StandardMaterial3D.new(); _brizna_m.vertex_color_use_as_albedo = true; _brizna_m.cull_mode = BaseMaterial3D.CULL_DISABLED; _brizna_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _brizna_m.vertex_color_is_srgb = true
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in [[Vector3(-.030, -.11, 0), Vector3(.030, -.11, 0), Vector3(.026, .02, .02)], [Vector3(-.030, -.11, 0), Vector3(.026, .02, .02), Vector3(-.022, .02, .02)], [Vector3(-.022, .02, .02), Vector3(.026, .02, .02), Vector3(.004, .15, .07)]]:
+		for v in t: st.set_normal(Vector3(0, .6, .8)); st.add_vertex(v)
+	_brizna_g = st.commit(); return _brizna_g
+# el portero cae: hojitas de pasto que brincan hacia donde se arrastra. fz 0..1
+func caida_pasto(x: float, z: float, d: Vector3, fz: float) -> void:
+	var n := int(7 + 17 * fz); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _brizna(); mm.instance_count = n
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _brizna_m; mi.custom_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 6, 12)); mi.position = Vector3(x, 0, z); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
+	for i in n:
+		var a := rnd(0, TAU); var s := rnd(.6, 1.8 + 2.4 * fz); L.append([Vector3(cos(a) * rnd(.1, .8), .06, sin(a) * rnd(.1, .8)), Vector3(cos(a) * s, rnd(1.6, 3.0 + 3.0 * fz), sin(a) * s) + d * 2.4 * fz, rnd(.55, 1.0), rnd(1.0, 1.8), Vector3(rnd(0, TAU), rnd(0, TAU), rnd(0, TAU)), Vector3(rnd(-9, 9), rnd(-6, 6), rnd(-9, 9))])
+		mm.set_instance_color(i, [Color("#7db83c"), Color("#a9dc63"), Color("#4f8a2c"), Color("#7a5630")][randi() % (4 if fz > .6 else 3)])
+	fxfn(func(q, dt):
+		var vivo := false
+		for i in n:
+			var z_: Array = L[i]; var k: float = q.t / z_[2]
+			if k >= 1.0: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); continue
+			vivo = true; var v: Vector3 = z_[1]; var pos: Vector3 = z_[0]
+			if v != Vector3.ZERO:
+				v = v * exp(-1.6 * dt) + Vector3(0, -13.0 * dt, 0); pos += v * dt; z_[4] += z_[5] * dt
+				if pos.y < .05: pos.y = .05; v = Vector3.ZERO; z_[4] = Vector3(PI / 2, z_[4].y, 0)
+			z_[0] = pos; z_[1] = v; mm.set_instance_transform(i, Transform3D(Basis.from_euler(z_[4]).scaled(Vector3.ONE * float(z_[3]) * (1.0 - smoothstep(.75, 1.0, k))), pos))
+		return vivo
+	, mi)
+	if fz > .5: _vaho(Vector3(x, .22, z), d * .4, 3, .8 + .3 * fz, .16)
+# granos encendidos: saltan, caen, dan un rebote y se quedan en el pasto apagándose
+func brasas(P: Vector3, dir: Vector3, n: int) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("ascua"); m.render_priority = 5; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-15, -5, -15), Vector3(30, 20, 30)); mi.position = P
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
+	for i in n:
+		var a := rnd(0, TAU); var s := rnd(1.0, 4.6); L.append([Vector3.ZERO, Vector3(cos(a) * s, rnd(1.5, 6.5), sin(a) * s) + dir * rnd(0, 5), rnd(1.0, 2.0), rnd(.26, .60), rnd(0, TAU)])
+	fxfn(func(e, dt):
+		var cam := get_viewport().get_camera_3d(); var B := cam.global_basis if cam else Basis(); var vivo := false
+		for i in n:
+			var q: Array = L[i]; var k: float = e.t / q[2]
+			if k >= 1.0: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)); continue
+			vivo = true; var v: Vector3 = q[1]; var pos: Vector3 = q[0]
+			if v != Vector3.ZERO:
+				v.y -= 24.0 * dt; pos += v * dt
+				if pos.y + P.y < .07: pos.y = .07 - P.y; v = Vector3.ZERO if absf(v.y) < 3.0 else Vector3(v.x * .45, -v.y * .3, v.z * .45)
+			q[0] = pos; q[1] = v; var w: float = q[3] * (1.0 - .45 * k)
+			mm.set_instance_transform(i, Transform3D(Basis(B.x * w, B.y * w, B.z * w), pos))
+			var c := Color(1.0, .72, .22).lerp(Color(.95, .20, .04), smoothstep(.1, .6, k)); c.a = (1.0 - smoothstep(.55, 1.0, k)) * (.82 + .18 * sin(e.t * 17.0 + q[4])); mm.set_instance_color(i, c)
+		return vivo
+	, mi)
+# v349: el cuerpo pega con el pecho y se arrastra: nube donde cae, tierra y pasto que empuja el hombro hasta que para (sin surco)
+func tumbo(p, ps: float) -> void:
+	var v := Vector2(p.vx, p.vz); var d := v.normalized(); var P := Vector3(p.x + d.x * .7, 0, p.z + d.y * .7)
+	nube_tierra(P + Vector3(0, .3, 0), 2.3 + 1.1 * ps, .6, Vector3(-d.x, 0, -d.y) * 1.2, .6); terrones(P.x, P.z, .4, int(3 + 4 * ps), 5.0, 2.0)
+	var pol := [0.0]
+	fxfn(func(e, dt):
+		var s := Sim.hypot(p.vx, p.vz)
+		if not (p.tumb > 0) or e.t > 1.6 or s < .6: return false
+		var q := Vector3(p.x + d.x * .7, 0, p.z + d.y * .7); var k := clampf(s / 7.0, 0, 1)
+		if randf() < k * .9: part(q.x + rnd(-.3, .3), .12, q.z + rnd(-.3, .3), d.x * s * .5 + rnd(-2, 2), rnd(1.5, 3.8), d.y * s * .5 + rnd(-2, 2), [0x5a3a1c, 0x7cc84a, 0x6b4522][randi() % 3], .5, 12, rnd(.4, .8))
+		pol[0] -= dt
+		if pol[0] <= 0 and k > .3: pol[0] = .1; nube_tierra(Vector3(p.x - d.x * .5, .15, p.z - d.y * .5), 1.5 + ps * .6, .5, Vector3.ZERO, .42 * k)
+		return true
+	)
+func tumbo_piernas(p, ps: float) -> void:
+	var x: float = p.x - sin(p.face) * .7; var z: float = p.z - cos(p.face) * .7
+	nube_tierra(Vector3(x, .15, z), 1.3 + .8 * ps, .5, Vector3.ZERO, .5)
+	for i in 5: part(x + rnd(-.4, .4), .1, z + rnd(-.4, .4), rnd(-1.5, 1.5), rnd(1, 2.4), rnd(-1.5, 1.5), 0x7cc84a, .45, 12, rnd(.35, .6))
+func raya(p) -> void:   # marca de la barrida: zanja que crece mientras barre
+	var R := rastro(0, 6.0, .3)
+	fxfn(func(e, _dt):
+		if p.act != "slide" or e.t > 1.0 or not R.vivo: return false
+		R.punto(p.x, p.z, .95)
+		if randf() < .6: part(p.x, .15, p.z, rnd(-2.5, 2.5), rnd(1.5, 3.5), rnd(-2.5, 2.5), [0x5a3a1c, 0x7cc84a][randi() % 2], .5, 12, rnd(.35, .7))
+		return true
+	)
