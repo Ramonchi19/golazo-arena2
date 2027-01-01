@@ -160,6 +160,16 @@ func _make_ball() -> void:
 	var tm := StandardMaterial3D.new(); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.vertex_color_use_as_albedo = true; tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; tm.cull_mode = BaseMaterial3D.CULL_DISABLED; tm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; ball_trail.material_override = tm; add_child(ball_trail)
 func squash(v) -> void: ball_sq = maxf(ball_sq, float(v))
+func lanzado(u) -> void:   # v399: la Momia le pasó por debajo
+	if pv.st is SuperArena: pv.st.lanza(Vector3(u.x, 0, u.z))
+	sim.shakeAmt = maxf(sim.shakeAmt, .5); audio.sfx("land")
+func enterrado(u) -> void:   # v402: lo agarró la bola de nieve del Yeti
+	if pv.st is SuperNieve: pv.st.entierra(u)
+	sim.shakeAmt = maxf(sim.shakeAmt, .5); audio.sfx("land")
+func reventado(u) -> void:   # v403: lo agarró el tiro de un pesado
+	if pv.st is SuperRoca: pv.st.revienta(u)
+func envuelto(u) -> void:   # v400: la parvada de la Vampira
+	if pv.st is SuperSombra: pv.st.envuelve(u)
 func bounce(x, z) -> void: pv.caida_pasto(float(x), float(z), Vector3.ZERO, clampf(absf(_bv0.y) / 16.0, 0.0, .45)); audio.sfx("bounce")
 # estela del balón (ballFx de la web): aparece con la velocidad; súper = más ancha y blanca, potente = borde amarillo
 func _ball_fx(dt: float) -> void:
@@ -168,7 +178,7 @@ func _ball_fx(dt: float) -> void:
 	if dt > 0: trail_pts.push_front(P)
 	if trail_pts.size() > 18: trail_pts.resize(18)
 	var sp := Vector3(b.vx, b.vy, b.vz).length(); var free: bool = not b.owner and not b.gk
-	var want := clampf((sp - 8) / 12, 0, 1) if free else 0.0   # v321: también en pases
+	var want := clampf((sp - 8) / 12, 0, 1) if free and not (pv and pv.st and pv.st.on) else 0.0   # v321: también en pases
 	trail_op += (want * .85 - trail_op) * minf(1, dt * 14)
 	trail_im.clear_surfaces(); ball_trail.visible = trail_op > .02
 	if ball_trail.visible and trail_pts.size() > 1:
@@ -640,9 +650,9 @@ func _sync(dt: float, first := false) -> void:
 		if g:   # v333: portero congelado: se queda en su pose y se vuelve de hielo
 			t.hielo_upd(float(p.frozen) > 0, dt)
 			if t.congelado:
-				t.position = Vector3(p.x + g.off.x, p.flyY, p.z + g.off.z); _sombra_pos(p, t); continue
+				t.position = Vector3(p.x + g.off.x + g._px.x, p.flyY, p.z + g.off.z + g._px.y); _sombra_pos(p, t); continue
 		if g and g.anim(p, dt):
-			t.position = Vector3(p.x + g.off.x, p.flyY, p.z + g.off.z); t.rotation.y = g.face + g.off.y
+			t.position = Vector3(p.x + g.off.x + g._px.x, p.flyY, p.z + g.off.z + g._px.y); t.rotation.y = g.face + g.off.y
 			_sombra_pos(p, t)
 			if g.abz <= 0 and b.gk == p and p.distrib: ball_mesh.position = g.palma_bola(p); ball_ver.position = ball_mesh.position
 			if g.abz > 0 and b.gk == p: b.x = g.bola.x; b.y = g.bola.y; b.z = g.bola.z; ball_mesh.position = g.bola; ball_ver.position = g.bola   # v384: el balón va con las manos en el mismo cuadro
@@ -760,14 +770,22 @@ const SUELTA := {"brake": .18, "pass_r": .3, "pass_l": .3, "receive": .12, "sad1
 # v307: corrección de zancada medida en partido (el pie de apoyo debe ir hacia atrás a la misma velocidad que avanza el cuerpo)
 const PASO := {"atl jog": 1.22, "gra jog": 1.22, "med jog": 1.15, "peq jog": 1.34, "peq trot": 1.03, "atl sprint": 1.37, "gra sprint": 1.38, "med sprint": 1.12, "peq sprint": 1.22}
 const REMATE := 0.65   # v318: velocidad del remate después del golpe (más lento = se lee mejor)
-const DIRS := ["jog_back", "strafe_l", "strafe_r", "back_diag_l", "back_diag_r"]
+const DIRS := ["jog_back", "run_back", "strafe_l", "strafe_r", "back_diag_l", "back_diag_r"]
 var T := 0.0
 func pick(a: Array): return a[randi() % a.size()]
+# v397: la regla de "ya va corriendo" cortaba las patadas: el súper tiro empezaba tan adelantado que se soltaba a los dos cuadros (1 de 17 se veía) y al pase le quitaba el remate.
+# Una patada se respeta hasta el golpe y un poco después, medido desde el golpe y no desde donde empezó el clip
+const REMATA := {"pass_r": .26, "pass_l": .26, "shoot_run": .36, "chip": .34, "shoot_power": .48, "penalty": .52}
+func _pateando(p, t: Titan) -> bool:
+	var c := String(t.cur).trim_suffix("_L")
+	if not REMATA.has(c) or p.stun > 0: return false
+	if p.windK or p.remK: return true
+	return t._post_key >= 0.0 and t.ap.current_animation_position < t._post_key + float(REMATA[c])
 func _anim(p, t: Titan) -> void:
 	T = sim.T
 	_events(p, t)
 	var spd: float = Sim.hypot(p.vx, p.vz)
-	if T < t.lock_until and not p.gk and spd > 2.2 and SUELTA.has(t.cur) and t.ap.current_animation_position / maxf(t.ap.speed_scale, .01) > SUELTA[t.cur]:
+	if T < t.lock_until and not p.gk and spd > 2.2 and not _pateando(p, t) and SUELTA.has(t.cur) and t.ap.current_animation_position / maxf(t.ap.speed_scale, .01) > SUELTA[t.cur]:
 		t.lock_until = T; t.cur = ""   # v307: ya va corriendo: no seguir en una pose de estar parado (se veía deslizándose tieso)
 	_maniobra(p, t, spd)
 	if T >= t.lock_until: _loco(p, t, spd)
@@ -778,7 +796,7 @@ func _maniobra(p, t: Titan, sp: float) -> void:
 	if p.mov:
 		if p._moE != p.movN:
 			p._moE = p.movN; p._arE = p.arrN; var k: String = p.mov.k; var esp: bool = float(p.mov.e) < 0.0 if k != "frena" else t.pie_delante() == 0
-			var cl := t.clip_caida("m_" + k, esp); var ts: float = t.ap.get_animation(cl).length / float(p.mov.dur)
+			var cl := t.clip_caida("m_" + k, esp); var ts: float = t.ap.get_animation(cl).length / (float(p.mov.dur) + .07)   # v391: +.07: la maniobra no alcanza a quedarse quieta antes de seguir corriendo
 			t.goA(cl, {"from": 0.0, "ts": ts, "lock": float(p.mov.dur), "fade": .06, "restart": true}, T); t.lead = 0.0
 			if k != "corte" and float(p.mov.s0) > 5.5:
 				var g := t.global_position; pv.caida_pasto(g.x + sin(p.mov.d0) * .6, g.z + cos(p.mov.d0) * .6, Vector3(sin(p.mov.d0), 0, cos(p.mov.d0)), .25 if k == "vuelta" else .15)
@@ -790,7 +808,7 @@ func _maniobra(p, t: Titan, sp: float) -> void:
 	elif en: t.lock_until = T   # se arrepintió o terminó: sale corriendo
 	if p._arE != p.arrN:
 		p._arE = p.arrN
-		if libre and (T >= t.lock_until or SUELTA.has(t.cur)) and sp < 4.0:
+		if libre and not _pateando(p, t) and (T >= t.lock_until or SUELTA.has(t.cur)) and sp < 4.0:
 			var ca := t.clip_caida("m_arranca", t.pie_delante() == 1); t.goA(ca, {"from": .03, "ts": 1.0, "lock": t.ap.get_animation(ca).length - .05, "fade": .09, "restart": true}, T)
 func ev(t: Titan, n: String, o: Dictionary) -> void:
 	o["restart"] = true; t.goA(n, o, T)
@@ -980,6 +998,9 @@ func _loco(p, t: Titan, sp: float) -> void:
 	elif sp < (.45 if t.cur in LOCO or t.cur in DIRS else .9): n = "idle_ball" if b.owner == p and t.has_anim("idle_ball") else "idle"
 	elif Loco.anim_dir(p) != "" and t.has_anim(Loco.anim_dir(p)):
 		n = Loco.anim_dir(p); ts = clampf(sp / 5.0, .8, 1.6)
+		if n == "jog_back" and t.prop.has("run_back"):   # v391: trote o carrera de reversa, según lo rápido que va (con holgura para que no brinque de una a otra)
+			if sp > (3.0 if t.cur == "run_back" else 4.2): n = "run_back"
+			ts = clampf(sp / float(t.ap.get_animation(n).get_meta("v")), .72, 1.3)
 	else:
 		var r: float = sp / (Sim.RUN * (p.spdMul if p.spdMul else 1.0))
 		# v358: el que arranca a correr sostiene la carrera (antes cambiaba de marcha cada 0.4 s y se veía nervioso)
@@ -1000,6 +1021,7 @@ func _loco(p, t: Titan, sp: float) -> void:
 	if n in LOCO and not t.prop.has(n): ts = t.ritmo(n, sp)   # v362
 	var from := -1.0; var fade := .14
 	if n in DIRS or t.cur in DIRS: fade = .2
+	if n in ["jog_back", "run_back"] and t.cur in ["jog_back", "run_back"] and t.cur != n and t.prop.has(n): from = fmod(t.ap.current_animation_position / maxf(t.ap.current_animation_length, .01), 1.0) * t.ap.get_animation(n).length; fade = .24   # sigue en el mismo paso
 	if n in LOCO and t.cur in LOCO and t.cur != n:
 		var pl: float = t.ap.current_animation_length; from = fmod(t.ap.current_animation_position, pl) / pl * t.ap.get_animation(n).length; fade = .22
 	if t.cur.begins_with("c/m_") and n in LOCO: from = t.fase_como(n); fade = .12   # v356: entra a la carrera en el paso en que quedó

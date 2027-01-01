@@ -905,8 +905,9 @@ func calienta() -> void:   # se carga todo al empezar el partido para que la pri
 	if not _tibio: _tibio = true; _precalienta.call_deferred()
 var _tibio := false
 func _precalienta() -> void:   # v355: dibuja cada efecto una vez, diminuto, para que el primer golpe no trabe
-	for q in ["filos", "medialuna", "brillo", "fuego", "quemado", "brasa"]:
+	for q in ["filos", "medialuna", "brillo", "fuego", "quemado", "brasa", "velo", "arco", "presion", "cometa", "surco", "hollin"]:
 		var n := M(_quad(.004), _shm(q), null, Vector3(0, .4, 0)); fxfn(func(e, _dt): return e.t < .15, n)
+	for q in ["rayo"] + (["tierra"] if sim.players.any(func(p): return p.card and p.card.id == "sangre") else []) + (["arena"] if sim.players.any(func(p): return p.card and p.card.id == "momia") else []) + (["sombra"] if sim.players.any(func(p): return p.card and p.card.id == "vampira") else []) + (["nieve"] if sim.players.any(func(p): return p.card and p.card.id == "yeti") else []): _sup(q)   # v396: los dos súper tiros listos desde el principio
 	for q in ["chispa", "ascua", "vaho"]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(.004); mm.instance_count = 1; mm.set_instance_transform(0, Transform3D()); mm.set_instance_color(0, Color(1, 1, 1, .01))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = _shm(q); mi.position = Vector3(0, .4, 0); add_child(mi); fxfn(func(e, _dt): return e.t < .15, mi)
@@ -1454,13 +1455,38 @@ func rastro(tipo: int, vida: float, paso := .35, enfria := 1.6) -> Rastro:   # 0
 	, R.nodo)
 	return R
 # súper tiro y tiro fuerte: el balón va abriendo una zanja, con pasto quemado a los lados y tierra que salta a la orilla
-var _tiro := {}
+var _tiro := {}; var st: SuperTiro
 func tiro_marca(x: float, z: float, dx: float, dz: float, sup: bool) -> void:
+	if sup:   # v395
+		_elige(); _tiro = {}; st.nace(x, z, dx, dz); return
 	var l := maxf(.01, sqrt(dx * dx + dz * dz)); var d := Vector3(dx / l, 0, dz / l); var P := Vector3(x, 0, z)
 	_tiro = {"q": rastro(1, 9.0 if sup else 5.0, .5, 1.9 if sup else .9), "z": rastro(0, 8.0, .4) if sup else null, "sup": sup, "x0": x, "z0": z, "max": 60.0 if sup else 6.5}
 	destello(P + Vector3(0, .5, 0), 5.0 if sup else 3.0, .16, Color(1, .92, .7), 1.3); chispazos(P + Vector3(0, .3, 0), 22 if sup else 9, 6.0, 17.0, Color(1.0, .5, .14), .5, -d)
 	terrones(x, z, .6, 9 if sup else 4, 6.5, 3.0); luz_piso(P, 7.0 if sup else 4.0, .35, Color(1.0, .55, .2), .6)
+# v396: los pesados abren la tierra; los demás tiran la bola de energía
+var _sts := {}
+func _elige(p = null) -> void:
+	if p == null: p = _ult_sup
+	var cual: String = {"sangre": "tierra", "momia": "arena", "vampira": "sombra", "yeti": "nieve"}.get(p.card.id, "rayo") if p and p.card else "rayo"
+	var nu := _sup(cual)
+	if st and st != nu: st.para()
+	st = nu
+func _sup(cual: String) -> SuperTiro:
+	if not _sts.has(cual): var q: SuperTiro = SuperRoca.new() if cual == "tierra" else (SuperArena.new() if cual == "arena" else (SuperSombra.new() if cual == "sombra" else (SuperNieve.new() if cual == "nieve" else SuperEnergia.new()))); q.pv = self; add_child(q); q.prepara(); _sts[cual] = q
+	return _sts[cual]
+var _ult_sup = null
 func tiro_tick(b, dt: float) -> void:
+	for p in sim.players:
+		if p.windK and p.windK.kind == "super" and b.owner == p: _ult_sup = p; _elige(p); if st is SuperRayo: st.carga(p, b, clampf(p.windK.t / p.windK.dur, .08, 1.0))
+	for k in _sts:
+		if _sts[k] != st: _sts[k].tick(b, dt)
+	if st:
+		if st.on:
+			if b.owner: st.para()
+			elif b.gk or not b.super: st.golpe(Vector3(b.x, maxf(b.y, .5), b.z), 1.0)
+			elif Vector2(b.vx, b.vz).length() > 2.0 and Vector2(b.vx, b.vz).normalized().dot(Vector2(st.dir.x, st.dir.z)) < .7: st.golpe(Vector3(b.x, maxf(b.y, .5), b.z), .7)   # poste o valla: ahí truena y se acaba
+			elif absf(b.x) > Sim.L + .3: st.golpe(Vector3(signf(b.x) * (Sim.L + .6), maxf(b.y, .5), b.z), .8)
+		st.tick(b, dt)
 	if _tiro.is_empty(): return
 	var x: float = b.x; var z: float = b.z; var r := sqrt((x - _tiro.x0) ** 2 + (z - _tiro.z0) ** 2); var S: bool = _tiro.sup
 	if b.owner or b.gk or r > _tiro.max or absf(x) > Sim.L or not _tiro.q.vivo or (S and not b.super and r > 1.0): _tiro = {}; return
@@ -1525,6 +1551,7 @@ func _agujas(P: Vector3, dir: Vector3, n: int, v: float, vida: float, col: Color
 		return vivo
 	, mi)
 func _vaho(P: Vector3, dir: Vector3, n: int, tam: float, fuerza := .62) -> void:
+	if st is SuperRayo and (st.on or st.osc > .02 or st.bano > .02): return   # con la cancha oscura se ve como pedazos blancos
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _shm("vaho"); m.render_priority = 4; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-8, -4, -8), Vector3(16, 12, 16)); mi.position = P; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); var L := []
 	for i in n:
@@ -1566,7 +1593,7 @@ func caida_pasto(x: float, z: float, d: Vector3, fz: float) -> void:
 			z_[0] = pos; z_[1] = v; mm.set_instance_transform(i, Transform3D(Basis.from_euler(z_[4]).scaled(Vector3.ONE * float(z_[3]) * (1.0 - smoothstep(.75, 1.0, k))), pos))
 		return vivo
 	, mi)
-	if fz > .5: _vaho(Vector3(x, .22, z), d * .4, 3, .8 + .3 * fz, .16)
+	if fz > .5 and not (st and st.on): _vaho(Vector3(x, .22, z), d * .4, 3, .8 + .3 * fz, .16)
 # granos encendidos: saltan, caen, dan un rebote y se quedan en el pasto apagándose
 func brasas(P: Vector3, dir: Vector3, n: int) -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _quad(); mm.instance_count = n

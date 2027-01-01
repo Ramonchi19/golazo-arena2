@@ -313,17 +313,20 @@ const LARGOS := ["turbo"]   # v360: flacos altos: al correr nunca bajan la cader
 var prop := {}   # animación -> datos; vacío = usa las del grupo
 static var _libp := {}
 func _carrera_propia() -> void:
-	if not _libr.has(id) or not (_libr[id] as AnimationLibrary).has_animation("m_carrera") or OS.get_environment("SINPROPIA") != "": return
-	var hh: float = hips_rest.y * model.scale.y
+	if not _libr.has(id) or OS.get_environment("SINPROPIA") != "": return
+	var R: AnimationLibrary = _libr[id]; var pares := []
+	if R.has_animation("m_carrera"): pares += [["trot", "m_trote"], ["jog", "m_trote"], ["sprint", "m_carrera"], ["turbo_run", "m_carrera"]]
+	if R.has_animation("m_reversa"): pares += [["jog_back", "m_reversat"], ["run_back", "m_reversa"]]   # v391: trote y carrera de reversa, propios de cada titán
+	if pares.is_empty(): return
+	var hh: float = hips_rest.y * model.scale.y; var nom := pares.map(func(q): return q[0])
 	if not _libp.has(id):
 		var base := ap.get_animation_library(""); var nl := AnimationLibrary.new()
 		for n in base.get_animation_list():
-			if not (n in ["jog", "trot", "sprint", "turbo_run"]): nl.add_animation(n, base.get_animation(n))
-		clip_caida("m_trote", false); clip_caida("m_carrera", false)
-		for q in [["trot", "m_trote"], ["jog", "m_trote"], ["sprint", "m_carrera"], ["turbo_run", "m_carrera"]]: nl.add_animation(q[0], (_libc[id] as AnimationLibrary).get_animation(q[1]))
+			if not (String(n) in nom): nl.add_animation(n, base.get_animation(n))
+		for q in pares: clip_caida(q[1], false); nl.add_animation(q[0], (_libc[id] as AnimationLibrary).get_animation(q[1]))
 		_libp[id] = nl
 	ap.remove_animation_library(""); ap.add_animation_library("", _libp[id])
-	for q in ["trot", "jog", "sprint", "turbo_run"]:
+	for q in nom:
 		var a: Animation = ap.get_animation(q); prop[q] = {"dur": a.length, "root": [0.0, float(a.get_meta("v")) * a.length / hh], "loop": 1, "uth": 1, "prop": 1}
 # ================== v357: estilo propio al correr (scripts/estilos.gd) ==================
 var _es := {}; var _es_y := 0.0; var _es_ancho := 1.0; var _es_rod := 0.0; var _es_activo := false
@@ -494,15 +497,110 @@ func step(dt: float) -> void:
 	_enderezar()
 	_cuerpo(dt)
 	_estilo(dt)
+	_suave(0, dt)
 	_pies_ik(dt)
+	_suave(1, dt)
 	_munecas(dt)
+
+# ================== v391: nada brinca ==================
+# Si de un cuadro a otro un hueso se mueve mucho más de lo que venía (cambio de animación, pose pegada en seco, pie que despega),
+# no salta: sigue con el impulso que traía y la diferencia se apaga sola en una o dos décimas. La cadera se mide en el mundo, así
+# un giro de golpe del titán también queda suave. Grupo 0: cuerpo y brazos (antes de clavar los pies); grupo 1: piernas (después).
+const SUA := [["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand"], ["LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot"]]
+static var SUAVE := OS.get_environment("SINSUAVE") == ""
+var _su := []; var _su_cur := ["", ""]; var _su_n := [0, 0]; var _su_h := Vector3(); var _su_hv := Vector3(); var _su_ho := Vector3(); var _su_ht := 9.0; var _su_hT := .1; var _su_pos := Vector3()
+func suave_gk(dt: float, clave: String, pasos := Callable()) -> void:   # el portero arma su pose aparte: se suaviza antes de llevar las manos al balón
+	if _su.is_empty(): _suave_ini()
+	if _su_gk != clave: _su_gk = clave; _su[0]["cam"] = .30; _su[1]["cam"] = .30
+	cur = "gk2"; _suave(0, dt)
+	if pasos.is_valid(): pasos.call()   # v392: pisadas del portero
+	_suave(1, dt)
+var _su_gk := ""
+var _sb := {}
+func suave_brazos(dt: float, clave: String, on: bool) -> void:
+	if _sb.is_empty(): _sb = {"b": [], "o": [], "f": [], "t": 9.0, "k": ""}
+	if (_sb.b as Array).is_empty():
+		for h in ["Spine", "Spine1", "Spine2", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]:
+			var b := hueso(h)
+			if b >= 0: _sb.b.append(b); _sb.o.append(Quaternion()); _sb.f.append(Quaternion())
+	var nace: bool = _sb.k != clave and _sb.k != ""; _sb.k = clave
+	if nace and on: _sb.t = 0.0
+	if not on: _sb.t = 9.0
+	var x: float = clampf(_sb.t / .16, 0.0, 1.0); _sb.t += dt; var w := 1.0 - x * x * (3.0 - 2.0 * x)
+	for i in _sb.b.size():
+		var q := skel.get_bone_pose_rotation(_sb.b[i])
+		if nace and on: _sb.f[i] = ((_sb.o[i] as Quaternion) * q.inverse()).normalized()
+		if x < 1.0: q = (Quaternion().slerp(_sb.f[i], w) * q).normalized(); skel.set_bone_pose_rotation(_sb.b[i], q)
+		_sb.o[i] = q
+func _suave_ini() -> void:
+	for g in 2:
+		var ids := PackedInt32Array()
+		for h in SUA[g]:
+			var b := hueso(h)
+			if b >= 0 and not (b in ids): ids.append(b)
+		var z := []; z.resize(ids.size()); z.fill(Quaternion())
+		var tt := PackedFloat32Array(); tt.resize(ids.size()); tt.fill(9.0)
+		var w := PackedFloat32Array(); w.resize(ids.size()); w.fill(0.0)
+		_su.append({"b": ids, "raw": z.duplicate(), "out": z.duplicate(), "off": z.duplicate(), "t": tt, "T": tt.duplicate(), "w": w})
+func _suave(g: int, dt: float) -> void:
+	if not SUAVE or dt <= 0.0: return
+	if _su.is_empty(): _suave_ini()
+	var S: Dictionary = _su[g]; var ids: PackedInt32Array = S.b; var raw: Array = S.raw; var out: Array = S.out; var off: Array = S.off; var t: PackedFloat32Array = S.t; var TT: PackedFloat32Array = S.T; var w: PackedFloat32Array = S.w
+	if g == 0 and (global_position - _su_pos).length_squared() > 4.0: _su_n = [0, 0]   # lo cambiaron de lugar (saque): empieza de cero
+	if g == 0: _su_pos = global_position
+	if _su_cur[g] != cur: _su_cur[g] = cur; _su_n[g] = maxi(_su_n[g], 1); S["cam"] = .30
+	var cam: float = S.get("cam", 0.0); S["cam"] = cam - dt
+	var nuevo: bool = _su_n[g] == 0; _su_n[g] = 1
+	var um: float = .070 if cam > 0.0 else .125   # medio ángulo (rad) que ya cuenta como brinco: 8° en un cambio, 14° dentro de la misma
+	var piernas: bool = g == 0 or cam > 0.0 or cur in ["idle", "idle_ball", "ready"]   # en plena zancada las piernas van solas (ya no brincan: ver _dos_huesos)
+	var golpe: bool = cur.begins_with("c/") and not cur.begins_with("c/m_") or cur in ["stumble", "fly_back"]
+	var W := (global_transform.basis.orthonormalized() * (global_transform.basis.inverse() * skel.global_transform.basis).orthonormalized()).get_rotation_quaternion() if g == 0 else Quaternion()
+	# raw = la pose de dos cuadros antes: el impulso solo se calcula cuando hace falta
+	if not piernas and not S.get("act", false) and not nuevo:
+		for i in ids.size(): raw[i] = out[i]; out[i] = skel.get_bone_pose_rotation(ids[i])
+		return
+	var act := false; var u2 := um * um * .45
+	for i in ids.size():
+		var b := ids[i]; var q := skel.get_bone_pose_rotation(b); var cad: bool = g == 0 and i == 0
+		if cad: q = W * q
+		if nuevo: raw[i] = q; out[i] = q; t[i] = 9.0; continue
+		var sale: Quaternion = out[i]
+		if t[i] >= TT[i]:   # casi siempre: se movió poquito, no hay nada que suavizar
+			var c0: float = q.dot(sale)
+			if 1.0 - c0 * c0 < u2 and w[i] < um * .67: w[i] = sqrt(maxf(0.0, 1.0 - c0 * c0)); raw[i] = sale; out[i] = q; continue
+		var v0 := (sale * (raw[i] as Quaternion).inverse()).normalized()
+		if v0.w < 0.0: v0 = -v0
+		var r := q; var pr: Quaternion = Quaternion().slerp(v0, minf(.85, .24 / maxf(acos(minf(v0.w, 1.0)), 1e-4))) * sale   # pr = a dónde llegaría con el impulso que trae (tope ~27° por cuadro)
+		if t[i] < TT[i]:
+			t[i] += dt; var x: float = clampf(t[i] / TT[i], 0.0, 1.0)
+			if x < 1.0: r = (Quaternion().slerp(off[i], 1.0 - x * x * (3.0 - 2.0 * x)) * q).normalized()
+		var c: float = minf(absf(r.dot(pr)), 1.0); var w0 := 1.0 - v0.w * v0.w
+		var u: float = um if not cad or cam > 0.0 else .2
+		if 1.0 - c * c > u * u and 1.0 - c * c > 1.4 * w0 and piernas:
+			var f := (pr * q.inverse()).normalized()
+			if f.w < 0.0: f = -f
+			off[i] = f; t[i] = 0.0; TT[i] = clampf(.09 + acos(minf(f.w, 1.0)) * .13, .10, .13 if golpe else .24); r = pr.normalized()
+		if t[i] < TT[i]: skel.set_bone_pose_rotation(b, (W.inverse() * r) if cad else r); act = true
+		w[i] = sqrt(maxf(0.0, 1.0 - minf(r.dot(sale) ** 2, 1.0))); raw[i] = sale; out[i] = r
+	S["act"] = act
+	S.t = t; S.T = TT; S.w = w
+	if g == 0:   # altura y lugar de la cadera
+		var h := skel.get_bone_pose_position(hips)
+		if nuevo: _su_h = h; _su_hv = Vector3(); _su_ht = 9.0
+		var esc: float = model.scale.y; var pre := _su_h + _su_hv - _su_ho_act
+		if (h - pre).length() * esc > .035 + 2.0 * _su_hv.length() * esc and not nuevo: _su_ho = _su_h + _su_hv - h; _su_ht = 0.0; _su_hT = .12 if golpe else .18
+		var hh := h; _su_ho_act = Vector3()
+		if _su_ht < _su_hT:
+			_su_ht += dt; var x2 := clampf(_su_ht / _su_hT, 0.0, 1.0); _su_ho_act = _su_ho * (1.0 - x2 * x2 * (3.0 - 2.0 * x2)); hh = h + _su_ho_act; skel.set_bone_pose_position(hips, hh)
+		_su_hv = hh - _su_h; _su_h = hh
+var _su_ho_act := Vector3()
 
 
 # ================== v361: muñecas vivas y manos de corredor ==================
 # Las carreras propias dejaban la mano pegada al antebrazo y abierta; en las demás colgaba. Ahora la mano sigue la línea del brazo,
 # llega tantito tarde (latigazo), la palma mira al cuerpo y los dedos van a medio cerrar. Solo al correr: portero, tiros y poderes no cambian.
 const MANO_CIERRA := {"zombi": 0.0, "momia": 0.0}   # estos dos llevan la mano suelta a propósito
-const MANO_ANIMS := ["sprint", "turbo_run", "jog", "trot"]
+const MANO_ANIMS := ["sprint", "turbo_run", "jog", "trot", "jog_back", "run_back"]
 var _mn := []; var _mn_w := 0.0; var _mn_c := 0.0
 func _munecas_ini() -> void:
 	_mn = [null]; var r := []
@@ -533,7 +631,7 @@ func _munecas(dt: float) -> void:
 	if _mn[0] == null: return
 	var man := cur.begins_with("c/m_"); var on: bool = cur in MANO_ANIMS or man
 	_mn_w = move_toward(_mn_w, 1.0 if on else 0.0, dt * 8.0)
-	_mn_c = move_toward(_mn_c, float(MANO_CIERRA.get(id, 1.0)) * (1.0 if cur in ["sprint", "turbo_run"] or man else .6), dt * 5.0)
+	_mn_c = move_toward(_mn_c, float(MANO_CIERRA.get(id, 1.0)) * (1.0 if cur in ["sprint", "turbo_run", "run_back"] or man else .6), dt * 5.0)
 	if _mn_w <= .001:
 		for H in _mn: H.d = Vector3.ZERO
 		return
@@ -703,7 +801,7 @@ func _rot_global(bi: int, eje_s: Vector3, ang: float) -> void:
 static var IK_PIES := true
 static var IK_ADEL := 0.0
 const IK_PIE_PLANO := 0.35   # 0 = el pie sigue a la espinilla, 1 = conserva la orientación de la animación   # adelanto de la pisada (0 = donde la pone la animación)
-const IK_ANIMS := ["idle", "idle_ball", "trot", "jog", "sprint", "turbo_run", "jog_back", "strafe_l", "strafe_r", "back_diag_l", "back_diag_r", "brake", "gk_base", "marca", "walk"]
+const IK_ANIMS := ["idle", "idle_ball", "trot", "jog", "sprint", "turbo_run", "jog_back", "run_back", "strafe_l", "strafe_r", "back_diag_l", "back_diag_r", "brake", "gk_base", "marca", "walk"]
 var _ik := []
 var _ik_prev := Vector3(); var _ik_vel := Vector3(); var _ik_tc := .12
 var _ik_vpie := 3.0; var _ik_k := 1.0; var _ik_bajar := 0.0
@@ -715,11 +813,12 @@ func _ik_init() -> void:
 		var a := skel.get_bone_global_rest(l).origin.distance_to(skel.get_bone_global_rest(u).origin)
 		var b := skel.get_bone_global_rest(f).origin.distance_to(skel.get_bone_global_rest(l).origin)
 		_ik.append({"u": u, "l": l, "f": f, "a": a, "b": b, "lock": Vector3(), "on": false, "w": 0.0, "hmin": 9.0})
-var _ik_lado := 0.0
+var _ik_lado := 0.0; var _ik_dt := .016
 func _pies_ik(dt: float) -> void:
 	if not IK_PIES: return
 	if _ik.is_empty(): _ik_init()
 	if _ik[0] == null: return
+	_ik_dt = dt
 	var enmov: bool = cur.begins_with("c/m_")   # v356: arrancar, frenar y dar la vuelta sí clavan los pies
 	if cur.begins_with("c/") and not enmov:   # v353: en caídas y levantadas no se tocan las piernas (jalar el pie "a su lado" quebraba la rodilla)
 		for L in _ik: L.on = false; L.w = 0.0
@@ -763,7 +862,8 @@ func _pies_ik(dt: float) -> void:
 		var rel: Vector3 = anim_w - hip_w; var adelante: float = rel.dot(dirw)
 		var warp_w: Vector3 = anim_w + dirw * adelante * (_ik_k - 1.0)
 		# v317: cada pie de su lado (no cruzar la línea del centro)
-		var izq := Vector3.UP.cross(dirw if vel_h > .5 else Vector3(global_transform.basis.z.x, 0, global_transform.basis.z.z).normalized())
+		var fr := Vector3(global_transform.basis.z.x, 0, global_transform.basis.z.z).normalized()
+		var izq := Vector3.UP.cross(fr.lerp(dirw, smoothstep(.55, .92, dirw.dot(fr)) * smoothstep(.4, 1.4, vel_h)).normalized())   # v391: de reversa o de lado manda el cuerpo, no el rumbo (al revés cruzaba las piernas)
 		var lado_s: float = 1.0 if L.u == _ik[0].u else -1.0
 		var minimo: float = .07 * alto * _es_ancho
 		var lado_act: float = (warp_w - hip_w).dot(izq) * lado_s
@@ -775,9 +875,9 @@ func _pies_ik(dt: float) -> void:
 		if L.on and (arriba or not activo or Vector2(hip_w.x - L.lock.x, hip_w.z - L.lock.z).length() > alcance * .95):
 			L.on = false
 		L.w = move_toward(L.w, 1.0 if L.on else 0.0, dt * (22.0 if L.on else 14.0))
-		var obj: Vector3 = warp_w.lerp(L.lock, L.w) if L.w > .001 else warp_w
+		var obj: Vector3 = warp_w.lerp(L.lock, L.w * L.w * (3.0 - 2.0 * L.w)) if L.w > .001 else warp_w
 
-		if not L.on: obj.y = maxf(obj.y, anim_w.y)
+		# v391: aquí el pie saltaba a la altura de la animación en cuanto despegaba (9 % de la estatura en un cuadro); ahora la mezcla de arriba lo sube
 		if _es_rod > 0.0 and not L.on: obj.y += maxf(0.0, h - L.hmin) * _es_rod
 		objetivos.append(obj)
 		# si la pierna no alcanza el objetivo, bajar la cadera lo necesario (más agachado, como caricatura)
@@ -800,12 +900,24 @@ func _dos_huesos(L: Dictionary, T: Vector3, pie_basis: Basis) -> void:
 	var ug := skel.get_bone_global_pose(u); var lg := skel.get_bone_global_pose(l); var fg := skel.get_bone_global_pose(f)
 	var A := ug.origin; var B := lg.origin; var C := fg.origin
 	var a: float = A.distance_to(B); var b: float = B.distance_to(C)
-	var d: float = clampf(A.distance_to(T), absf(a - b) + 1e-3, (a + b) * .999)
+	# v391: cerca de estirarse la rodilla se cerraba de golpe; ahora los últimos centímetros se dan suaves
+	var dt_: float = A.distance_to(T); var bl: float = (a + b) * .05; var da: float = (a + b) * .999 - bl
+	if dt_ > da: dt_ = da + bl * (1.0 - exp(-(dt_ - da) / bl))
+	var d: float = clampf(dt_, absf(a - b) + 1e-3, (a + b) * .999)
 	var eje := (T - A).normalized()
-	# plano de la rodilla: el que tiene ahora la animación (la rodilla dobla hacia donde ya doblaba)
-	var polo := (B - A) - eje * (B - A).dot(eje)
-	if polo.length() < 1e-4: polo = (C - A).cross(eje).cross(eje) * -1.0
-	polo = polo.normalized()
+	# plano de la rodilla. v391: con la pierna casi recta el de la animación no dice nada (saltaba de un lado a otro): ahí manda el frente
+	# del titán, y siempre cambia poco a poco
+	var rec := (C - A).normalized(); var pa := (B - A) - rec * (B - A).dot(rec); var dob: float = pa.length() / maxf(a, 1e-4)
+	pa -= eje * pa.dot(eje)
+	var fr: Vector3 = (skel.global_transform.basis.inverse() * global_transform.basis.z).normalized(); var af: Vector3 = (skel.global_transform.basis.inverse() * global_transform.basis.x).normalized() * (1.0 if L.u == _ik[0].u else -1.0)
+	fr += af * .20; var ref := fr - eje * fr.dot(eje); var rl := ref.length()   # la rodilla mira al frente y tantito hacia afuera: nunca hacia adentro
+	var k: float = smoothstep(.08, .32, dob) * smoothstep(-.35, .05, pa.normalized().dot(af) if pa.length() > 1e-5 else 1.0)
+	var polo := (pa.normalized() * k if pa.length() > 1e-5 else Vector3()) + (ref / maxf(rl, 1e-4)) * (1.0 - k) * smoothstep(.05, .3, rl)
+	if L.has("polo"):
+		var ant: Vector3 = L.polo; ant -= eje * ant.dot(eje)
+		if ant.length() > .05: polo = polo.normalized().lerp(ant.normalized(), exp(-_ik_dt * 22.0)) if polo.length() > 1e-3 else ant
+	if polo.length() < 1e-4: polo = ref if rl > 1e-4 else Vector3.RIGHT
+	polo = polo.normalized(); L["polo"] = polo
 	var x := (a * a - b * b + d * d) / (2.0 * d); var y := sqrt(maxf(a * a - x * x, 0.0))
 	var B2 := A + eje * x + polo * y
 	# muslo: girar para que apunte a la rodilla nueva

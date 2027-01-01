@@ -68,7 +68,8 @@ static func orientar(mv, p, t: Titan, dt: float) -> Vector3:
 		s.vioT += dt; var q: bool = s.vio   # v390: lo decide y lo sostiene (antes prendía y apagaba a cada instante)
 		if s.vio: q = db < MIRA_MAX + 2.0 and db > 1.3 and an > 0.80 and sp < 5.9
 		else: q = db < MIRA_MAX and db > 2.2 and an > MIRA_ANG + 0.12 and sp < 4.7
-		if q != s.vio and (s.vioT > 0.55 or sp > 6.6): s.vio = q; s.vioT = 0.0
+		if mv.sim.or0(p.rev) > 0.0: q = true   # v391: la IA decidió irse de reversa
+		if q != s.vio and (s.vioT > 0.55 or sp > 6.6 or mv.sim.or0(p.rev) > 0.0): s.vio = q; s.vioT = 0.0
 		if s.vio: target = byaw; s.mira = true; s.rel = angw(vyaw - byaw)
 	if not s.mira: s.dir = ""
 	s["marco"] = s.marca; s.dirT += dt
@@ -124,10 +125,10 @@ static func anim_dir(p) -> String:
 	if not s.mira: return ""
 	if s.get("marca", false) and absf(s.rel) < 0.8: return ""
 	var r: float = s.rel; var a := absf(r); var h := 0.26   # v390: para cambiar de paso tiene que pasarse de la orilla y haber durado
-	var act: String = s.dir; var n := "strafe" if a <= 1.96 else ("back_diag" if a <= 2.62 else "jog_back")
+	var act: String = s.dir; var n := "strafe" if a <= 1.96 else ("back_diag" if a <= 2.36 else "jog_back")
 	if act != "":
 		var fam := act.trim_suffix("_l").trim_suffix("_r")
-		if s.dirT < 0.42 or (fam == "strafe" and a < 1.96 + h) or (fam == "back_diag" and a > 1.96 - h and a < 2.62 + h * .8) or (fam == "jog_back" and a > 2.62 - h): n = fam
+		if s.dirT < 0.42 or (fam == "strafe" and a < 1.96 + h) or (fam == "back_diag" and a > 1.96 - h and a < 2.36 + h * .8) or (fam == "jog_back" and a > 2.36 - h): n = fam
 	if n != "jog_back": n += "_l" if (r > 0 if s.dirT > 0.42 or act == "" or act == "jog_back" else act.ends_with("_l")) else "_r"
 	if n != act: s.dir = n; s.dirT = 0.0
 	return n
