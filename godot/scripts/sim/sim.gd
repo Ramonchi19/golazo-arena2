@@ -1461,6 +1461,25 @@ func tackleVy(p, o, kind: String) -> float:
 	if kind == "body" and pw > .8 and eff >= 5.6: return 8.5
 	if eff >= 4.9: return 6.0
 	return minf(eff, 5.2)
+# v396: tras una entrada el balón sale del montón hacia alguien que lo puede jugar, no a tierra de nadie
+func _sano(m) -> bool: return m.stun <= 0 and not m.act and or0(m.recover) <= .12 and or0(m.frozen) <= 0 and or0(m.rooted) <= 0
+func _cruce(m) -> Vector3:   # dónde y en cuánto tiempo alcanza m al balón que va rodando
+	var k := 1.05; var v: float = RUN * (m.spdMul if m.spdMul else 1.0)
+	for i in 16:
+		var t := i * .15; var f := (1.0 - exp(-k * t)) / k; var x: float = clampf_(ball.x + ball.vx * f, -L + .6, L - .6); var z: float = clampf_(ball.z + ball.vz * f, -HW + .6, HW - .6)
+		if hypot(m.x - x, m.z - z) <= v * t + .6: return Vector3(x, z, t)
+	var fx_ := 1.0 / k; return Vector3(clampf_(ball.x + ball.vx * fx_, -L + .6, L - .6), clampf_(ball.z + ball.vz * fx_, -HW + .6, HW - .6), 9.0)
+func _fuga(dx: float, dz: float, quien = null, caido = null) -> void:
+	var a0 := atan2(dx, dz); var mj = null; var bv := -1e9
+	for m in players:   # sale hacia un titán sano y libre; casi siempre del que hizo la entrada
+		if m.gk or m == quien or m == caido or not _sano(m): continue
+		var mx: float = m.x + m.vx * .5 - ball.x; var mz: float = m.z + m.vz * .5 - ball.z; var l := hypot(mx, mz); var da := absf(angD(a0, atan2(mx, mz)))
+		if l < 4.5 or l > 17.0 or da > 1.9: continue
+		var o = nearestOpp(m); var v: float = (3.0 if quien and m.team == quien.team else 0.0) - da * 1.6 - absf(l - 9.0) * .22 + minf(d2(m, o) if o else 6.0, 6.0) * .5 + rand(0, 2.0)
+		if v > bv: bv = v; mj = [mx, mz, l]
+	var a := a0 + rand(-.5, .5); var sp := 12.5
+	if mj: a = atan2(mj[0], mj[1]) + rand(-.16, .16); sp = clampf_(4.0 + 1.05 * mj[2], 9.0, 19.0)
+	ball.vx = sin(a) * sp; ball.vz = cos(a) * sp; ball.vy = 2.6
 func tackleStyle(p) -> String: return "body" if p.card and TACKLE_HIT.has(p.card.id) else "slide"
 func startAct(p, type: String, dx: float, dz: float, pw = 0.0) -> void:
 	var l = hypot(dx, dz); if l == 0: l = 1
@@ -1505,7 +1524,8 @@ func updateAct(p, dt: float) -> void:
 		var apw: float = or0(p.actPw)
 		if p.act == "slide":
 			if knock(o, p.actDir.x, p.actDir.z, 7.5 * p.fisMul * (1 + .4 * apw), .75 + .2 * apw) and not o.gk: embestido(o, p.actDir.x, p.actDir.z, apw, "barrida", p)
-			if had: ball.vx = p.actDir.x * 8 + rand(-2, 2); ball.vz = p.actDir.z * 8 + rand(-2, 2); ball.vy = 2.5
+			if had:
+				_fuga(p.actDir.x, p.actDir.z, p, o)
 		else:
 			if knock(o, p.actDir.x, p.actDir.z, (5.0 if o.gk else 12.0) * p.fisMul * (1 + .4 * apw), (.5 if o.gk else .6) + .2 * apw) and not o.gk: embestido(o, p.actDir.x, p.actDir.z, apw, "hombro", p); p.vx *= .4; p.vz *= .4; p.actT = minf(p.actT, .1); p.recover = 0
 			if had and not p.stun: take(p)
@@ -1597,6 +1617,14 @@ func attackMode(t = 0) -> bool:
 var ultC = null; var ultT := -9.0
 func _chaser(t: int, mates: Array) -> Array:
 	var tgt = landing() if ball.cross else {"x": ball.x + ball.vx * .3, "z": ball.z + ball.vz * .3}
+	if true:   # v396: va el primero que SÍ puede (ni tirado ni a media barrida) y corre a donde va a estar el balón, no a donde está
+		var sanos := mates.filter(_sano); if sanos.size(): mates = sanos
+		if not ball.cross and ball.y < 1.6:
+			var mj = null; var mt := 1e9
+			for m in mates:
+				var q := _cruce(m)
+				if q.z < mt: mt = q.z; mj = q
+			if mj != null: tgt = {"x": mj.x, "z": mj.y}
 	var dist = func(m): return hypot(m.x - tgt.x, m.z - tgt.z)
 	var ch = stickyPick("ch%d" % t, sort_by(mates, dist), dist, 1.5)
 	return [null if ch and ch == ctrlOf(t) else ch, tgt]
@@ -1668,7 +1696,7 @@ func aiTarget(p, dt: float) -> Dictionary:
 		var cu = ctrlOf(p.team)
 		var flp = fl.filter(func(m): return m != cu)
 		var pk = func(): return stickyPick("pr%d" % p.team, flp, func(m): return d2(m, c), 1.2)
-		var presser = (pk.call() if pressT1 > 0 else null) if H1 else pk.call() if p.team == 1 else (pk.call() if AI0 or pressT > 0 else null)
+		var presser = (pk.call() if not H1 or pressT1 > 0 else null) if p.team == 1 else (pk.call() if AI0 or pressT > 0 else null)   # v396: cada equipo con su propio botón
 		if ball.owner != c: presser = null   # v390: con el pase en el aire ya va uno por el balón; los demás tapan opciones
 		if p == presser:
 			quieto = false; urge = true
@@ -1678,6 +1706,7 @@ func aiTarget(p, dt: float) -> Dictionary:
 			if dc > 1.7 and dc < 4.2 and (p.x - c.x) * ux + (p.z - c.z) * uz > .4 and c.vx * ux + c.vz * uz > .5: tx = c.x + ux * 1.5; tz = c.z + uz * 1.5; spd = RUN * .62
 			p.react = or0(p.react) - dt
 			var tk: float = D.tack if p.team == 1 else 1.0
+			if some(mates, func(m): return m != p and (m.act or (m == cu and d2(m, c) < 3.2))): p.react = maxf(p.react, .25)   # v396: uno a la vez: si un compañero ya va o ya está encima, él cubre
 			if p.react <= 0 and p.tcd <= 0 and d2(p, c) < 1.9 and ball.owner == c:
 				p.react = rand(.5, 1.1) * D.think / tk
 				var lado2: float = absf(sin(p.face) * c.vx + cos(p.face) * c.vz) / maxf(.5, hypot(c.vx, c.vz))
@@ -1697,7 +1726,13 @@ func aiTarget(p, dt: float) -> Dictionary:
 			for o2 in ops:
 				var sc2: float = absf(o2.x - gx) + hypot(o2.x - c.x, o2.z - c.z) * .3
 				if sc2 < best: best = sc2; rv = o2
-			if rv: tx = c.x + (rv.x - c.x) * .45; tz = c.z + (rv.z - c.z) * .45; spd = RUN * .95; quieto = false
+			if rv:
+				tx = c.x + (rv.x - c.x) * .45; tz = c.z + (rv.z - c.z) * .45; spd = RUN * .95; quieto = false
+				if true:   # v396: entre el balón y su portería, a 6 m o más; no se mete a la pelea
+					tx += sgn(gx - c.x) * 1.5; var qx: float = tx - c.x; var qz: float = tz - c.z; var ql := hypot(qx, qz)
+					if ql < 6.0: 
+						if ql < .5: qx = sgn(gx - c.x); qz = 0.0; ql = 1.0
+						tx = c.x + qx / ql * 6.0; tz = c.z + qz / ql * 6.0
 			else: tx = c.x + (gx - c.x) * .35; tz = c.z * .5
 		elif s.r == "DEF":
 			var defs = sort_by(mates.filter(func(m): return m.slot and m.slot.r == "DEF" and m != presser and m != cu), func(m): return m.idx)
@@ -1714,7 +1749,7 @@ func aiTarget(p, dt: float) -> Dictionary:
 	else:
 		var tgt = landing() if ball.cross else {"x": ball.x + ball.vx * .3, "z": ball.z + ball.vz * .3}
 		var dist = func(m): return hypot(m.x - tgt.x, m.z - tgt.z)
-		var fl2 = sort_by(mates, dist)
+		var fl2 = sort_by(mates.filter(_sano) if mates.any(_sano) else mates, dist)
 		var chaser = stickyPick("ch%d" % p.team, fl2, dist, 1.5)
 		if chaser and chaser == ctrlOf(p.team): chaser = null
 		if chaser == p: tx = tgt.x; tz = tgt.z; spd = RUN; quieto = false; urge = true
@@ -1726,7 +1761,38 @@ func aiTarget(p, dt: float) -> Dictionary:
 			if el < mn: 
 				if el < .1: ex = 0.0; ez = 1.0 if p.idx % 2 == 0 else -1.0; el = 1.0
 				tx += ex / el * (mn - minf(el, mn)) * .7; tz += ez / el * (mn - minf(el, mn)) * .7
+	elif not urge and not ball.gk:   # v396: también defendiendo o con el balón suelto; solo uno por equipo va, los demás se abren
+		for m in mates:
+			if m == p: continue
+			var ex2: float = tx - m.x; var ez2: float = tz - m.z; var e2 := hypot(ex2, ez2)
+			if e2 < 5.0:
+				if e2 < .1: ex2 = 0.0; ez2 = 1.0 if p.idx % 2 == 0 else -1.0; e2 = 1.0
+				tx += ex2 / e2 * (5.0 - minf(e2, 5.0)) * .7; tz += ez2 / e2 * (5.0 - minf(e2, 5.0)) * .7
+		if not ball.owner and not ball.passTo:
+			var bx2: float = tx - ball.x; var bz2: float = tz - ball.z; var b2 := hypot(bx2, bz2)
+			if b2 < 6.0:
+				if b2 < .1: bx2 = -d; b2 = 1.0
+				tx = ball.x + bx2 / b2 * 6.0; tz = ball.z + bz2 / b2 * 6.0
+	if not urge and not ball.cross: var fa := _fuera_area(p, tx, tz, mates); tx = fa.x; tz = fa.y
 	return {"tx": clampf_(tx, -L + 1, L - 1), "tz": clampf_(tz, -HW + 1, HW - 1), "spd": spd, "urge": urge}
+# v396: el área chica es del portero; en la grande cabe uno por equipo sin balón y los demás esperan en la orilla. Con centro en el aire sí entran
+const AR_G := Vector2(8.9, 8.4); const AR_C := Vector2(4.2, 6.2)
+func _fuera_area(p, tx: float, tz: float, mates: Array) -> Vector2:
+	var sx := sgn(tx); var a := L - absf(tx)
+	if a > AR_G.x or absf(tz) > AR_G.y: return Vector2(tx, tz)
+	for m in mates:
+		if m != p and m != ball.owner and m.x * sx > L - AR_G.x and absf(m.z) < AR_G.y and m.idx < p.idx: return Vector2(sx * (L - AR_G.x - 1.2), tz)
+	if a < AR_C.x + .8 and absf(tz) < AR_C.y + .6: return Vector2(sx * (L - AR_C.x - 1.2), tz)
+	return Vector2(tx, tz)
+func _salida(p):
+	var d = dirOf(p.team); var mj = null; var bv := 0.0
+	for m in players:
+		if m == p or m.team != p.team or m.gk or not _sano(m): continue
+		var l := d2(p, m)
+		if l < 7.5 or l > 26.0: continue
+		var o = nearestOpp(m); var v: float = 2.5 + minf(d2(m, o) if o else 8.0, 8.0) * .5 + (m.x - p.x) * d * .07 + minf(l, 16.0) * .08 - laneRisk(p, m) * 4.0
+		if v > bv: bv = v; mj = m
+	return mj
 func aiCarrier(p, dt: float) -> Dictionary:
 	var d = dirOf(p.team); var gx = d * L; var distGoal = hypot(gx - p.x, p.z)
 	if p.charging:
@@ -1751,6 +1817,13 @@ func aiCarrier(p, dt: float) -> Dictionary:
 		var m1 = bestPassTarget(p, null)
 		if m1: p.hold = .2; pass_ball(p, m1); return {"tx": tx, "tz": tz, "spd": 0.0}
 	p.hold += dt; p.think = or0(p.think) - dt
+	if p.hold > .14 and p.hold < 2.5 and distGoal > 15 and not p.windK and not p.queue and p.regT <= 0:   # v396: rodeado, la saca larga a un compañero libre y la jugada se muda
+		var enc := 0
+		for r0 in players:
+			if r0.team != p.team and not r0.gk and r0.stun <= 0 and d2(r0, p) < 5.5: enc += 1
+		if enc >= 2 and randf() < 7.0 * dt:
+			var ms = _salida(p)
+			if ms: pass_ball(p, ms, 1.1); return {"tx": tx, "tz": tz, "spd": 0.0}
 	if p.think <= 0:
 		p.think = (.25 + rand(0, .3)) * D.think
 		if distGoal < 22 and randf() < .75:
@@ -2152,7 +2225,9 @@ func separate() -> void:
 			var dx: float = b.x - a.x; var dz: float = b.z - a.z; var d = hypot(dx, dz); var m = radioDe(a) + radioDe(b)
 			if a.team != b.team and d < m + .12 and d > .001: bump(a, b, dx / d, dz / d)
 			if d < m and d > .001:
-				var o = (m - d) / 2; var nx = dx / d; var nz = dz / d; a.x -= nx * o; a.z -= nz * o; b.x += nx * o; b.z += nz * o
+				var o = (m - d) / 2; var nx = dx / d; var nz = dz / d; var wa := 1.0; var wb := 1.0
+				if a.gk != b.gk: wa = 0.0 if a.gk else 2.0; wb = 0.0 if b.gk else 2.0   # v396: al portero nadie lo mueve
+				a.x -= nx * o * wa; a.z -= nz * o * wa; b.x += nx * o * wb; b.z += nz * o * wb
 
 # jugador sin malla (la vista le pone su titán)
 func newPlayerState(team: int, gk: bool, idx: int, card, lvl := 1, slot = null) -> SObj:

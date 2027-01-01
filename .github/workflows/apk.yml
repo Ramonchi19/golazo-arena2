@@ -1,82 +1,70 @@
 name: Construir APK
 
+# v396: arma el APK de la versión de GODOT (antes armaba la web vieja). Descargar: pestaña Actions > la última corrida > titan-crashers-apk
 on:
   push:
     branches: [ main ]
+    paths: [ 'godot/**', 'apk/**', 'arenas_pesadas/**', '.github/workflows/apk.yml' ]
   workflow_dispatch:
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT: "4.7.2"
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - name: Hacer espacio
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL" || true
+          df -h / | tail -1
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 17
 
-      - name: Preparar juego (sin internet)
-        run: bash apk/preparar-web.sh
-
-      - name: Instalar Capacitor
-        run: npm install
-
-      - name: Crear proyecto Android
+      - name: Instalar Godot
         run: |
-          npx cap add android
-          npx cap sync android
-          # pantalla siempre vertical y a pantalla completa
-          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
-          # v137: arranque en negro (sin la imagen de inicio por defecto) para que entre directo el logo de Castle Studios
-          sed -i 's#@drawable/splash#@android:color/black#g' android/app/src/main/res/values/styles.xml || true
-          # v143: la pantalla nativa de Android 12+ también en negro y sin ícono (nada de pantallazo de color)
-          sed -i 's#parent="Theme.SplashScreen">#parent="Theme.SplashScreen"><item name="windowSplashScreenBackground">@android:color/black</item><item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>#' android/app/src/main/res/values/styles.xml || true
-          grep -n "Splash" android/app/src/main/res/values/styles.xml || true
-          # v118: anuncios (AdMob). Si assets/ads.js tiene "const PRUEBA = true" se usa el ID de app de PRUEBA de Google; si no, el real
-          if grep -q "const PRUEBA = true" assets/ads.js; then ADMOB_APP="ca-app-pub-3940256099942544~3347511713"; else ADMOB_APP="ca-app-pub-3351017803207592~9109168365"; fi
-          echo "AdMob app: $ADMOB_APP"
-          sed -i "s#</application>#<meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\"$ADMOB_APP\"/></application>#" android/app/src/main/AndroidManifest.xml
-          # v227: pantalla completa inmersiva — se esconden la barra de notificaciones y los botones de Android (aparecen solo si deslizas desde la orilla)
-          # y el juego también usa la zona de la cámara (notch)
-          MA=$(find android/app/src/main/java -name MainActivity.java | head -1)
-          PKG=$(grep -m1 '^package' "$MA")
-          cat > "$MA" <<'JAVA'
-          __PKG__
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.view.WindowManager;
-          import androidx.core.view.WindowCompat;
-          import androidx.core.view.WindowInsetsCompat;
-          import androidx.core.view.WindowInsetsControllerCompat;
-          import com.getcapacitor.BridgeActivity;
-          public class MainActivity extends BridgeActivity {
-            @Override public void onCreate(Bundle b) { super.onCreate(b); hideBars(); }
-            @Override public void onResume() { super.onResume(); hideBars(); }
-            @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) hideBars(); }
-            private void hideBars() {
-              if (Build.VERSION.SDK_INT >= 28) { WindowManager.LayoutParams lp = getWindow().getAttributes(); lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; getWindow().setAttributes(lp); }
-              WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-              WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-              c.hide(WindowInsetsCompat.Type.systemBars());
-              c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-          }
-          JAVA
-          sed -i "s#^ *__PKG__#$PKG#; s#^          ##" "$MA"
-          cat "$MA"
-          # misma firma siempre, para actualizar sin desinstalar
-          mkdir -p ~/.android && cp apk/golazo-debug.keystore ~/.android/debug.keystore
+          B="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          mkdir -p ~/gd && cd ~/gd
+          curl -sSfL --retry 4 -o e.zip "$B/Godot_v${GODOT}-stable_linux.x86_64.zip"
+          unzip -q e.zip && rm e.zip && mv Godot_v${GODOT}-stable_linux.x86_64 godot && chmod +x godot
+          curl -sSfL --retry 4 -o t.tpz "$B/Godot_v${GODOT}-stable_export_templates.tpz"
+          D=~/.local/share/godot/export_templates/${GODOT}.stable && mkdir -p "$D"
+          unzip -q -j t.tpz templates/android_debug.apk templates/android_release.apk templates/version.txt -d "$D" && rm t.tpz
+          ./godot --version
 
-      - name: Compilar APK
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      # lo que Godot ya convirtió la vez pasada, para no repetir todo
+      - uses: actions/cache@v4
+        with:
+          path: godot/.godot
+          key: godot-${{ env.GODOT }}-${{ github.run_id }}
+          restore-keys: godot-${{ env.GODOT }}-
+
+      - name: Preparar el juego
+        run: |
+          cat arenas_pesadas/parte_* > /tmp/a.zip && unzip -o -q /tmp/a.zip -d . && rm /tmp/a.zip
+          ~/gd/godot --headless --path godot --import 2>&1 | grep -v "^\[" | tail -40 || true
+
+      - name: Armar el APK
+        run: bash apk/armar-godot.sh ~/gd/godot "$ANDROID_HOME" salida/titan-crashers.apk $((1000 + GITHUB_RUN_NUMBER))
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: titan-crashers-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: salida/titan-crashers.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

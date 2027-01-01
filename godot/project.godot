@@ -3,13 +3,15 @@ config_version=5
 [application]
 config/name="Titan Crashers"
 run/main_scene="res://lobby.tscn"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
-window/handheld/orientation=0
+window/handheld/orientation=4
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
