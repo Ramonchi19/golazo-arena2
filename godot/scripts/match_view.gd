@@ -422,6 +422,8 @@ func _make_ui() -> void:
 	big = Label.new(); big.add_theme_font_size_override("font_size", 72); big.add_theme_color_override("font_outline_color", Color.BLACK); big.add_theme_constant_override("outline_size", 14)
 	big.set_anchors_preset(Control.PRESET_CENTER); big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; big.size = Vector2(900, 120); big.position = Vector2(-450, -160); big.visible = false; ui.add_child(big)
 	fps_lbl = Label.new(); fps_lbl.position = Vector2(14, 96); fps_lbl.add_theme_font_size_override("font_size", 20); ui.add_child(fps_lbl)
+	var bm := Button.new(); bm.flat = true; bm.position = Vector2(0, 90); bm.size = Vector2(150, 70); bm.focus_mode = Control.FOCUS_NONE; ui.add_child(bm)   # v399: tocar los c/s abre el medidor
+	bm.pressed.connect(func(): if med == null: med = Medidor.new(); med.mv = self; add_child(med))
 	# v310: botones tipo moneda (ui/botones/*.png, hechos en /home/claude/ctrl/gen2.py). En defensa cambian de icono y color.
 	joy_base = _tex("aro", 167); joy_knob = _tex("joy", 88)   # v321: 12% más chicos
 	joy_base.modulate.a = .85; joy_knob.modulate.a = .85
@@ -636,15 +638,24 @@ func _auto_tick() -> void:
 	auto_n = mini(AUTO.size() - 1, auto_n + (1 if m < 45.0 else 2)); _auto_pon()
 	Partida.datos()["auto"] = {"v": 398, "n": auto_n}; Partida.guardar()
 
+var med: Medidor
 func _process(dt: float) -> void:
+	if med:
+		if not med.calc: return
+		if not med.fin: med.np += 1
+		med.m("")
 	_keys()
 	sim.step(dt)
+	if med: med.m("reglas e IA")
 	_sync(dt)
+	if med: med.m("titanes")
 	_btns_upd()
+	if med: med.m("botones")
 	# v319: el público sube cuando alguien llega al área rival con el balón
 	# v319b: el público suena siempre parejo (sin subidas por jugada)
 	_bv0 = Vector3(sim.ball.vx, sim.ball.vy, sim.ball.vz) if not sim.ball.gk else _bv0
 	mfx.tick(dt, sim, sim.T, titans); mfx.arc_draw(sim, dt); pv.tick(dt); nets.step(dt); gente.tick(dt); amb.tick(dt)
+	if med: med.m("efectos")
 	_camera(dt)
 	var u = sim.ball.gk if sim.gkManejando(0) else sim.user   # v389: con el balón en las manos el "1" es el portero
 	_tiempo_gk()
@@ -664,7 +675,8 @@ func _process(dt: float) -> void:
 	_flechas_upd()
 	hud.text = "%d  %d:%02d  %d" % [sim.score[0], int(sim.time) / 60, int(sim.time) % 60, sim.score[1]]
 	_marcador_upd(dt)
-	fps_lbl.text = ("%d c/s" % Engine.get_frames_per_second()) + (" · n%d" % auto_n if auto_n >= 0 else "")
+	if med and not med.fin: med.m("marcador")
+	fps_lbl.text = ("%d c/s" % Engine.get_frames_per_second()) + (" · n%d" % auto_n if auto_n >= 0 else "") + "\nMEDIR"
 	if auto_n >= 0: _auto_tick()
 	ebar.size.x = 336.0 * sim.energy[0] / 10.0; elbl.text = str(int(sim.energy[0]))
 	for i in card_ui.size():
