@@ -27,3 +27,6 @@ func pinta(arena: Node3D, sol: Vector3, redes: Node3D) -> void:
 	RenderingServer.global_shader_parameter_set("sombra_fija", tex); RenderingServer.global_shader_parameter_set("sombra_fija_m", Projection(K * V)); RenderingServer.global_shader_parameter_set("una_pasada", 2.0)
 	if OS.get_environment("VER") != "": im.save_png("/tmp/lod/fija.png"); print("FOT fija lista")
 	vp.queue_free()
+	listo = true; lista.emit()
+signal lista
+var listo := false

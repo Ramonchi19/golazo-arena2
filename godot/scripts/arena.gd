@@ -30,6 +30,12 @@ func lambert_shader(blend: int, scissor: bool, unlit: bool, dbl: bool, nodw: boo
 	if not unlit:
 		c += "void light(){ float nl = max(dot(NORMAL, LIGHT), 0.0); if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sc * si * nl * ATTENUATION); }\n"
 	var sh := Shader.new(); sh.code = c; _sh[key] = sh
+	if not unlit:   # v400: su gemelo barato (luz en los vértices), ver shaders/inc/ligero
+		var d := c.replace('"specular_disabled"', "").replace("specular_disabled, diffuse_lambert", "unshaded, fog_disabled, shadows_disabled").replace("inc/una_pasada", "inc/ligero").replace("filter_linear_mipmap_anisotropic", "filter_linear_mipmap")
+		d = d.replace("vc = COLOR; }", "vc = COLOR; vec3 nn = normalize(wn); float stz = max(smoothstep(16.5, 19.0, abs(wp.z)), smoothstep(34.5, 37.0, abs(wp.x))) * (1.0 - smoothstep(60.0, 110.0, length(wp.xz)));\n l_amb = mix(hg, hs, 0.5 * nn.y + 0.5) * hi + plv + (fill + fill_low * (1.0 - smoothstep(0.0, 4.0, wp.y))) * stz; l_w = vec4(wp, nn.y); l_n = nn; l_vis = vis_px > 0.5 ? 1.0 : up_fija(wp, l_n); l_sol = lig_s(wp, nn, sc * si); l_nie = lig_n(length((VIEW_MATRIX * vec4(wp, 1.0)).xyz)); }")
+		var i0 := d.find(" ALBEDO = a.rgb; vec3 n"); var i1 := d.find("v_som = up_fija("); i1 = d.find(";", i1) + 1; d = d.left(i0) + " ALBEDO = lig_sale(a.rgb, emi);" + d.substr(i1); var i2 := d.find("void light()"); d = d.left(i2)
+		var i3 := d.find("{", d.find("void fragment()")) + 1; var i4 := d.rfind("}"); d = d.left(i3) + " if (lig_enfoto()) { ALBEDO = lig_nieb(texture(piso, lig_uv()).rgb, length(VERTEX)); } else {" + d.substr(i3, i4 - i3) + "} }"
+		var s2 := Shader.new(); s2.code = d; sh.set_meta("lig", s2)
 	return sh
 
 func to_lambert(m: BaseMaterial3D) -> ShaderMaterial:

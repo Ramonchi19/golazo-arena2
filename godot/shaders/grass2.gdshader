@@ -86,6 +86,7 @@ uniform float filo_k = 0.35;    // v367: filito claro en la orilla del corte (0 
 uniform float emb_p = 1.0;      // v366: qué tan despeinada sale la orilla del dibujo
 uniform float linea_p = 1.0;    // v365: pelusa en la orilla de las líneas
 uniform float orilla_l = 0.0;   // v364: ancho (m) de la línea de afuera
+uniform float horno = 0.0;   // v400: 1 = se está fotografiando desde arriba: sin lo que depende de la cámara
 varying vec3 wp;
 void vertex(){ wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float lin(vec2 uv){ return textureLod(g1, uv, 0.0).g; }
@@ -115,7 +116,7 @@ void fragment() {
 		c *= (1.0 + centro_k * (1.0 - clamp(length(p / vec2(30.0, 15.0)), 0.0, 1.0))) * (1.0 - esquina_k * smoothstep(0.55, 1.35, length(p / vec2(32.0, 16.0))));
 		if (nieve_k > 0.0) { float nv = smoothstep(0.30, 0.70, texture(emblema, UV + desp * 1.5).g + dd * 0.35) * nieve_k; c = mix(c, nieve_col * (0.84 + 0.22 * fl), nv); }
 		if (seco_k > 0.0) { float nv = smoothstep(0.24, 0.80, texture(emblema, UV).g + dd * 0.10) * seco_k; c = mix(c, nieve_col * c / max(pasto_a, vec3(0.02)), nv); }
-		c *= mix(cerca_k, lejos_k, smoothstep(28.0, 72.0, length(CAMERA_POSITION_WORLD - wp)));
+		c *= mix(cerca_k, lejos_k, horno > 0.5 ? 0.0 : smoothstep(28.0, 72.0, length(CAMERA_POSITION_WORLD - wp)));
 		glow = exp(min(sd, 0.0) / 3.0) * lava_k; rojo_g = rojo_col * smoothstep(0.55, 1.2, length(p / vec2(32.0, 16.0))) * rojo_k;
 		for (int i = 0; i < 4; i++) { if (i >= tor_n) break; float dt = length(p - tor[i].xz); glow += tor[i].w * exp(-dt * dt / 9.0) * (0.85 + 0.15 * sin(TIME * 17.0 + float(i) * 2.1)); }
 	} else if (usa_tile) {
@@ -139,7 +140,7 @@ void fragment() {
 		c *= 1.0 - borde_k * smoothstep(-1.3, 0.0, sd);   // sombra pegada a la reja
 		c *= 1.0 + centro_k * (1.0 - clamp(length(p / vec2(30.0, 15.0)), 0.0, 1.0));
 		c *= 1.0 - esquina_k * smoothstep(0.85, 1.35, length(p / vec2(32.0, 16.0)));
-		c *= mix(cerca_k, lejos_k, smoothstep(28.0, 72.0, length(CAMERA_POSITION_WORLD - wp)));
+		c *= mix(cerca_k, lejos_k, horno > 0.5 ? 0.0 : smoothstep(28.0, 72.0, length(CAMERA_POSITION_WORLD - wp)));
 		glow = exp(min(sd, 0.0) / 3.0) * lava_k;
 		float rj = smoothstep(0.55, 1.2, length(p / vec2(32.0, 16.0))) ;
 		rojo_g = rojo_col * rj * rojo_k;
@@ -195,13 +196,13 @@ void fragment() {
 	if (pozo_k > 0.0) { vec2 pz = vec2((abs(p.x) - 23.0) / 15.0, p.y / 17.0); float f = exp(-dot(pz, pz) * 1.15); c *= mix(vec3(1.0 - pozo_k), vec3(1.04, 1.0, 0.90), f); }
 	c = mix(c, c_line * (0.96 + 0.08 * h) * (pozo_k > 0.0 ? mix(1.0 - pozo_k * 0.45, 1.0, exp(-dot(vec2((abs(p.x) - 23.0) / 15.0, p.y / 17.0), vec2((abs(p.x) - 23.0) / 15.0, p.y / 17.0)))) : 1.0), ln * (fino ? 0.80 + 0.14 * fl : 0.92));
 	// brillo según el ángulo de la vista (más amarillo y claro hacia lo lejos) y franjas de podado que alternan claro/oscuro
-	float graz = 1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0);
+	float graz = horno > 0.5 ? 0.0 : 1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0);
 	float st = mod(floor((p.x + 64.0) / poda_m), 2.0) * 2.0 - 1.0;
 	c *= 1.0 + poda_k * st * (0.35 + 2.0 * graz) * (1.0 - ln);
 	vec3 br = brillo_col * brillo_k * smoothstep(0.02, 0.5, graz) * (1.0 + 0.6 * st * poda_k * 4.0);
 	ALBEDO = c;
 	EMISSION = c * amb * amb_k * (1.0 - sombra_k) + br * c * (1.0 - ln * 0.7) + lava_col * glow * c * 1.4 + (usa_tile || fino ? rojo_g * c * 1.4 : vec3(0.0));
-	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+	v_emi = EMISSION; v_nie = horno > 0.5 ? 0.0 : up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sol * (sol_k + sombra_k * amb_k / 0.75) * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION);

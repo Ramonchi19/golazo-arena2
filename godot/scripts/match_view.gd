@@ -588,7 +588,13 @@ func _pinta_escenario() -> void:   # ya con las porterías puestas
 			for i in g.mesh.get_surface_count(): var m = g.get_active_material(i); if m is BaseMaterial3D and m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED: g.set_surface_override_material(i, _mate(m, H))
 		elif g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh and g.multimesh.mesh.get_surface_count() == 1: var m = g.multimesh.mesh.surface_get_material(0); if m is BaseMaterial3D: g.material_override = _mate(m, H)
 	if OS.get_environment("SIN_REPARTE") == "": var t0 := Time.get_ticks_msec(); Reparte.hace(arena); if OS.get_environment("VER") != "": print("FOT reparte ms ", Time.get_ticks_msec() - t0)
-	var sf := SombraFija.new(); add_child(sf); sf.pinta(arena, arena.sun.global_transform.basis.z.normalized(), nets)
+	sf = SombraFija.new(); add_child(sf); sf.pinta(arena, arena.sun.global_transform.basis.z.normalized(), nets)
+	_ligero()
+var sf: SombraFija; var lig: Ligero
+func _ligero() -> void:   # v400: del escalón 1 para abajo
+	if auto_n < 1 or sf == null or lig: return
+	if not sf.listo: await sf.lista
+	if lig == null and is_inside_tree(): lig = Ligero.new(); add_child(lig); lig.hace(self)
 func _mate(m: BaseMaterial3D, H: Dictionary) -> Material:
 	if m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED: return m
 	if H.has(m): return H[m]
@@ -619,7 +625,7 @@ func _auto_pon() -> void:
 	if not A[3]: _sin_sombras()
 	if gente: gente.detalle(A[4])
 	else: Gente.DETALLE = A[4]
-	auto_l.clear(); auto_u = 0; auto_s = -1.5   # deja pasar segundo y medio antes de volver a medir
+	_ligero(); auto_l.clear(); auto_u = 0; auto_s = -1.5   # deja pasar segundo y medio antes de volver a medir
 # sin sombras Godot junta la luz del sol de otra forma y todo salía un 20 % más oscuro: se compensa con la exposición
 func _sin_sombras() -> void:
 	if somb_m:

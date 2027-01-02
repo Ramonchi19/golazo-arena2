@@ -68,7 +68,22 @@ void fragment(){
 	EMISSION = tc * mix(hg, hs, .5 * n.y + .5) * hi + tc * .1; v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
 """
-	var sh := Shader.new(); sh.code = c; return sh
+	if DETALLE == 2:
+		c = c.replace("uniform sampler2D tA : filter_nearest; uniform sampler2D tB : filter_nearest;", "uniform sampler2D tP : filter_nearest;\nvec3 gzN2(float e){ float x = floor(e / 45.0); vec2 q = vec2(x, e - x * 45.0) / 44.0 * 2.0 - 1.0; vec3 n = vec3(q, 1.0 - abs(q.x) - abs(q.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0); return normalize(n); }")
+		var v0 := c.find("	int vid = "); var v1 := c.find("	// v307: los que brincan"); c = c.left(v0) + "	int vid = int(UV2.x + .5); vec4 a0 = texelFetch(tP, ivec2(vid, int(an.x + f0)), 0); VERTEX = mix(a0.xyz, texelFetch(tP, ivec2(vid, int(an.x + mod(f0 + 1.0, an.y))), 0).xyz, f - f0); NORMAL = gzN2(a0.w);\n" + c.substr(v1)
+	var sh := Shader.new(); sh.code = c; var d := c   # v400: gemelo barato: luz en los vértices y sin potencias por pixel
+	d = d.replace("cull_disabled, specular_disabled, diffuse_lambert", "unshaded, fog_disabled, shadows_disabled, cull_disabled").replace("inc/una_pasada", "inc/ligero")
+	d = d.left(d.find("void light()")) + d.substr(d.find("}", d.find("max(dot(NORMAL, LIGHT)")) + 1); var i0 := d.find("void fragment()"); d = d.left(d.rfind("}", i0)) + """	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec3 nn = normalize(wn); l_amb = mix(hg, hs, .5 * nn.y + .5) * hi + .1; l_w = vec4(w, 0.0); l_n = nn; l_vis = vis_px > 0.5 ? 1.0 : up_fija(w, l_n); l_sol = lig_s(w, nn, sc * si); l_nie = lig_n(length((VIEW_MATRIX * vec4(w, 1.0)).xyz));
+}
+void fragment(){
+	vec3 cg = texture(tex, UV).rgb; cg = sqrt(cg) * (1.11 - .11 * cg); float l = dot(cg, vec3(.333)); vec3 tc = cg; bool t1 = vTeam > .5;
+	if (gzShirt(cg, vZone) > .5) tc = (t1 ? uJ1 : uJ0) * clamp(l * 1.15, .55, 1.15);
+	else if (gzShorts(cg, vZone) > .5) tc = (t1 ? uSh1 : uSh0) * clamp(.55 + l, .5, 1.0);
+	tc = min(gzToy(tc), vec3(.9)); tc = tc * tc * (.78 + .22 * tc); tc = mix(vec3(dot(tc, vec3(.3, .59, .11))), tc, gz_sat) * gz_ton;
+	ALBEDO = lig_sale(tc, vec3(0.0));
+}
+"""
+	var s2 := Shader.new(); s2.code = d; sh.set_meta("lig", s2); return sh
 
 func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 	arena = ar
@@ -134,13 +149,25 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 			var ma := {}; var v_ := PackedVector3Array(); var u_ := PackedVector2Array(); var w_ := PackedVector2Array(); var n_ := PackedVector3Array()
 			for k in ID2.size():   # solo los vértices que usa
 				var i0: int = ID2[k]
-				if not ma.has(i0): ma[i0] = v_.size(); v_.append(V[i0]); u_.append(U[i0]); w_.append(U2[i0]); n_.append(N[i0])
+				if not ma.has(i0):
+					ma[i0] = v_.size(); v_.append(V[i0]); u_.append(U[i0]); w_.append(Vector2(v_.size() - 1, U2[i0].y) if nv_ == 2 else U2[i0]); n_.append(N[i0])
 				ID2[k] = ma[i0]
 			var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v_; arr[Mesh.ARRAY_TEX_UV] = u_; arr[Mesh.ARRAY_TEX_UV2] = w_; arr[Mesh.ARRAY_NORMAL] = n_; arr[Mesh.ARRAY_INDEX] = ID2
 			var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			am.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 3, 2)); mallas[nv_] = am
 		var mt := ShaderMaterial.new(); mt.shader = sh
-		mt.set_shader_parameter("tA", ImageTexture.create_from_image(ia)); mt.set_shader_parameter("tB", ImageTexture.create_from_image(ib))
+		if DETALLE == 2:   # v401: poses en una sola textura de medios flotantes (posición y normal juntas): la mitad de lecturas y sin decodificar
+			var orden := PackedInt32Array(); var vis := {}; var L2 := PackedInt32Array(LIG[s.name][1])
+			for t in L2.size() / 3: var a3 := L2[t * 3 + 1]; L2[t * 3 + 1] = L2[t * 3 + 2]; L2[t * 3 + 2] = a3
+			for k in L2: if not vis.has(k): vis[k] = orden.size(); orden.append(k)
+			var A8 := bytes.slice(o[0], o[1]); var B8 := bytes.slice(o[1], o[2]); var nw := orden.size(); var F := PackedFloat32Array(); F.resize(nw * nf * 4); var w := 0
+			for f in nf:
+				for q in nw:
+					var b0: int = (f * nv + orden[q]) * 4
+					F[w] = (A8[b0] * 256 + A8[b0 + 1]) * float(s.scale[0]) + float(s.min[0]); F[w + 1] = (A8[b0 + 2] * 256 + A8[b0 + 3]) * float(s.scale[1]) + float(s.min[1]); F[w + 2] = (B8[b0] * 256 + B8[b0 + 1]) * float(s.scale[2]) + float(s.min[2])
+					F[w + 3] = (B8[b0 + 2] * 44 / 255) * 45 + B8[b0 + 3] * 44 / 255; w += 4
+			var ip := Image.create_from_data(nw, nf, false, Image.FORMAT_RGBAF, F.to_byte_array()); ip.convert(Image.FORMAT_RGBAH); mt.set_shader_parameter("tP", ImageTexture.create_from_image(ip))
+		if DETALLE != 2: mt.set_shader_parameter("tA", ImageTexture.create_from_image(ia)); mt.set_shader_parameter("tB", ImageTexture.create_from_image(ib))
 		mt.set_shader_parameter("uMin", Vector3(s.min[0], s.min[1], s.min[2])); mt.set_shader_parameter("uSc", Vector3(s.scale[0], s.scale[1], s.scale[2]))
 		mt.set_shader_parameter("uFps", fps); mt.set_shader_parameter("tex", textura(ar, s)); arena._light_params(mt); _penumbra(mt); mats.append(mt)
 		for sec in 4: SP.append({"s": s, "mesh": mallas[DETALLE], "mallas": mallas, "mat": mt, "list": []})   # v377: por cuartos de estadio, así la cámara no dibuja la gente que no ve

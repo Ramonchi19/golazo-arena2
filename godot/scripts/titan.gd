@@ -672,6 +672,11 @@ func _munecas(dt: float) -> void:
 		var Q := (Basis(q) * G * (H.rel as Basis)).orthonormalized().get_rotation_quaternion()
 		var loc := (G.get_rotation_quaternion().inverse() * Q).normalized()
 		skel.set_bone_pose_rotation(H.c, skel.get_bone_pose_rotation(H.c).slerp(loc, _mn_w))
+		if _mn_w >= 1.0:   # v401
+			if H.get("cu", -1.0) != _mn_c: H["cu"] = _mn_c; H["qq"] = H.dd.map(func(x): return (x[1] as Quaternion).slerp(x[2], _mn_c))
+			var qq: Array = H.qq
+			for j in H.dd.size(): skel.set_bone_pose_rotation(H.dd[j][0], qq[j])
+			continue
 		for x in H.dd:
 			skel.set_bone_pose_rotation(x[0], skel.get_bone_pose_rotation(x[0]).slerp((x[1] as Quaternion).slerp(x[2], _mn_c), _mn_w))
 
@@ -747,16 +752,16 @@ func _cuerpo(dt: float) -> void:
 	var up_s := (Xi.basis * Vector3.UP).normalized(); var der_s := (Xi.basis * Vector3.UP.cross(fwd)).normalized()
 	var esc: float = X.basis.get_scale().y
 	if absf(c.giro) > .003:
-		_rot_global(hips, up_s, c.giro)
+		_acu(hips, up_s, c.giro)
 		var sp: Array = c.sp
-		if sp[0] >= 0: _rot_global(sp[0], up_s, -c.giro * .45)
-		if sp[2] >= 0: _rot_global(sp[2], up_s, -c.giro * .55)
-		if c.hd >= 0: _rot_global(c.hd, up_s, c.giro * .7)
+		if sp[0] >= 0: _acu(sp[0], up_s, -c.giro * .45)
+		if sp[2] >= 0: _acu(sp[2], up_s, -c.giro * .55)
+		if c.hd >= 0: _acu(c.hd, up_s, c.giro * .7)
 	if absf(c.flex) > .003:
 		for i in 2:
 			var b: int = c.sp[i]
-			if b >= 0: _rot_global(b, der_s, c.flex * .5)
-		if c.hd >= 0: _rot_global(c.hd, der_s, -c.flex * .6)   # la cabeza se queda mirando al frente
+			if b >= 0: _acu(b, der_s, c.flex * .5)
+		if c.hd >= 0: _acu(c.hd, der_s, -c.flex * .6)   # la cabeza se queda mirando al frente
 	# v356: corre echado hacia adelante, la cabeza y los hombros voltean primero y el brazo de afuera se abre en la curva
 	if not c.has("ld"):
 		c.ld = 0.0; c.inc = 0.0; c.br = 0.0; c.la = hueso("LeftArm"); c.ra = hueso("RightArm"); c.im = .07 if id in SPRINT_FLACO else float({"peq": .17, "med": .16, "atl": .13, "gra": .12}[group_of(id)])
@@ -765,21 +770,21 @@ func _cuerpo(dt: float) -> void:
 	if absf(c.inc) > .003:
 		for i in 2:
 			var b2: int = c.sp[i]
-			if b2 >= 0: _rot_global(b2, der_s, c.inc * .5)
-		if c.nk >= 0: _rot_global(c.nk, der_s, -c.inc * .3)
-		if c.hd >= 0: _rot_global(c.hd, der_s, -c.inc * .5)
+			if b2 >= 0: _acu(b2, der_s, c.inc * .5)
+		if c.nk >= 0: _acu(c.nk, der_s, -c.inc * .3)
+		if c.hd >= 0: _acu(c.hd, der_s, -c.inc * .5)
 		for b3 in [c.la, c.ra]:
-			if b3 >= 0: _rot_global(b3, der_s, -c.inc * .9)   # v357: el brazo baja lo que el torso se agacha
+			if b3 >= 0: _acu(b3, der_s, -c.inc * .9)   # v357: el brazo baja lo que el torso se agacha
 	if absf(c.ld) > .01:
 		var sp3: Array = c.sp
-		if sp3[1] >= 0: _rot_global(sp3[1], up_s, c.ld * .14)
-		if sp3[2] >= 0: _rot_global(sp3[2], up_s, c.ld * .16)
-		if c.nk >= 0: _rot_global(c.nk, up_s, c.ld * .16)
-		if c.hd >= 0: _rot_global(c.hd, up_s, c.ld * .26)
+		if sp3[1] >= 0: _acu(sp3[1], up_s, c.ld * .14)
+		if sp3[2] >= 0: _acu(sp3[2], up_s, c.ld * .16)
+		if c.nk >= 0: _acu(c.nk, up_s, c.ld * .16)
+		if c.hd >= 0: _acu(c.hd, up_s, c.ld * .26)
 	if absf(c.br) > .02:
 		var fs := (Xi.basis * fwd).normalized()
-		if c.la >= 0: _rot_global(c.la, fs, maxf(-c.br, 0.0) * .75 + maxf(c.br, 0.0) * .18)
-		if c.ra >= 0: _rot_global(c.ra, fs, -maxf(c.br, 0.0) * .75 - maxf(-c.br, 0.0) * .18)
+		if c.la >= 0: _acu(c.la, fs, maxf(-c.br, 0.0) * .75 + maxf(c.br, 0.0) * .18)
+		if c.ra >= 0: _acu(c.ra, fs, -maxf(c.br, 0.0) * .75 - maxf(-c.br, 0.0) * .18)
 	# v316: movimiento secundario (resortes): cabeza y hombros llegan tarde y rebotan
 	if not c.has("hx"):
 		c.hx = 0.0; c.hxv = 0.0; c.hz = 0.0; c.hzv = 0.0; c.sh = 0.0; c.shv = 0.0
@@ -795,11 +800,12 @@ func _cuerpo(dt: float) -> void:
 	c.hx = clampf(c.hx, -.3, .3); c.hz = clampf(c.hz, -.25, .25); c.sh = clampf(c.sh, -.35, .35)
 	var fwd_s := (Xi.basis * fwd).normalized()
 	if c.nk >= 0 and (absf(c.hx) > .002 or absf(c.hz) > .002):
-		_rot_global(c.nk, der_s, c.hx * .5); _rot_global(c.nk, fwd_s, c.hz * .5)
-		if c.hd >= 0: _rot_global(c.hd, der_s, c.hx * .5); _rot_global(c.hd, fwd_s, c.hz * .5)
+		_acu(c.nk, der_s, c.hx * .5); _acu(c.nk, fwd_s, c.hz * .5)
+		if c.hd >= 0: _acu(c.hd, der_s, c.hx * .5); _acu(c.hd, fwd_s, c.hz * .5)
 	if absf(c.sh) > .002:
-		if c.lsh >= 0: _rot_global(c.lsh, fwd_s, c.sh * .35)
-		if c.rsh >= 0: _rot_global(c.rsh, fwd_s, -c.sh * .35)
+		if c.lsh >= 0: _acu(c.lsh, fwd_s, c.sh * .35)
+		if c.rsh >= 0: _acu(c.rsh, fwd_s, -c.sh * .35)
+	_aplica()
 	if absf(c.dip) > .0005 and not cur.begins_with("c/"):
 		var hp := skel.get_bone_pose_position(hips)
 		skel.set_bone_pose_position(hips, hp + Vector3(0, c.dip * CHAR_H.get(id, 2.3) / esc, 0))
@@ -811,6 +817,15 @@ func aterriza(fuerza := 1.0) -> void:
 func _pisada_peso(rapidez: float) -> void:
 	if _cu.is_empty(): return
 	_cu.dipv -= clampf(rapidez / 8.0, .15, 1.0) * .8 * _cu.k * (.25 if id in LARGOS else 1.0)
+# v401: los giros del cuerpo se juntan y cada hueso se escribe UNA vez (antes la espalda y la cabeza se reescribían hasta 5 veces por cuadro)
+var _ac := {}
+func _acu(bi: int, eje_s: Vector3, ang: float) -> void:
+	_ac[bi] = Quaternion(eje_s, ang) * _ac[bi] if _ac.has(bi) else Quaternion(eje_s, ang)
+func _aplica() -> void:
+	if _ac.is_empty(): return
+	var k := _ac.keys(); k.sort()   # los padres llevan número menor que sus hijos
+	for b in k: _set_global_rot(b, Basis(_ac[b] as Quaternion) * skel.get_bone_global_pose(b).basis)
+	_ac.clear()
 func _rot_global(bi: int, eje_s: Vector3, ang: float) -> void:
 	var g := skel.get_bone_global_pose(bi)
 	_set_global_rot(bi, Basis(eje_s, ang) * g.basis)
@@ -1057,6 +1072,7 @@ func _dedos() -> void:
 				_dd.append([j, skel.get_bone_rest(j).basis.get_rotation_quaternion()])
 		if _dd.is_empty(): _dd.append(null)
 	if _dd[0] == null: return
+	if _mn_w >= 1.0 and not _mn.is_empty() and _mn[0] != null and (cur in MANO_ANIMS or cur.begins_with("c/m_")): return   # v401: la mano los va a poner completos (ver _munecas)
 	for d in _dd: skel.set_bone_pose_rotation(d[0], (d[1] as Quaternion).slerp(skel.get_bone_pose_rotation(d[0]), DEDOS_K))
 
 

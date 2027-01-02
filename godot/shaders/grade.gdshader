@@ -5,11 +5,11 @@ uniform vec3 tint = vec3(1.02, 1.0, 0.97);
 uniform float con = 0.22;
 uniform float sat = 1.06;
 uniform float vig = 0.6;
-vec3 dec(vec3 c){ return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-vec3 enc(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+varying flat vec3 v_t;
+void vertex(){ v_t = pow(tint, vec3(1.0 / 2.4)); }
 void fragment() {
 	vec3 c = texture(screen, SCREEN_UV).rgb;
-	c = enc(dec(c) * tint);
+	c = min(c * v_t, vec3(1.0));   // v401: igual que pasar a lineal, teñir y regresar, sin seis potencias por pixel
 	c = mix(c, c * c * (3.0 - 2.0 * c), con);
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = mix(vec3(l), c, sat);
