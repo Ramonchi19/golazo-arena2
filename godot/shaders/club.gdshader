@@ -2,6 +2,7 @@
 // UV2.x = tipo: 0 pintura, 1 concreto, 2 butacas, 3 ventanal de palco, 4 toldo a rayas, 5 letrero luminoso, 6 foco, 7 piso, 8 banderín
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, diffuse_lambert;
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform sampler2D letrero : filter_linear_mipmap, repeat_enable;
 uniform vec3 hs : source_color; uniform vec3 hg : source_color; uniform float hi; uniform vec3 sc : source_color; uniform float si;
 uniform float luz = 0.5;                                      // ambiente en las gradas (penumbra)
@@ -49,5 +50,6 @@ void fragment(){
 	vec3 amb = mix(hg, hs, 0.5 * n.y + 0.5) * hi * luz;
 	e += c * ao * (amb + rebote * rebote_k * cae * cara + acento * acento_k * exp(-dist / 2.6) * exp(-max(wp.y, 0.0) / 1.6));
 	ALBEDO = c * ao; EMISSION = e; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
-void light(){ if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sc * si * 0.42 * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION; }
+void light(){ if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sc * si * 0.42 * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION); }

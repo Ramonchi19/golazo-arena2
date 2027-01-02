@@ -2,6 +2,7 @@
 // UV2.x = tipo: 0 pintura, 1 roca con musgo, 2 tablas, 3 tronco, 4 hoja, 5 tela, 6 foco, 7 tierra, 8 cuerda, 9 paja, 10 frente de escalón (capas de Tripo), 11 piso de escalón con pasto. UV2.y = azar
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, diffuse_lambert;
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform vec3 hs : source_color; uniform vec3 hg : source_color; uniform float hi; uniform vec3 sc : source_color; uniform float si;
 uniform float luz = 0.6;
 uniform vec3 rebote : source_color = vec3(1.0, 0.97, 0.86);
@@ -64,5 +65,6 @@ void fragment(){
 	else if (tipo > 8.5) { c *= 0.66 + 0.52 * ns(vec2(UV.x * 11.0, UV.y * 1.4)); }
 	e += c * ao * (bano + fuego_col * calor);
 	ALBEDO = c * ao; EMISSION = e; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
-void light(){ if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sc * si * sol_k * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION; }
+void light(){ if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sc * si * sol_k * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION); }

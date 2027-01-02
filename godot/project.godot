@@ -13,6 +13,29 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/handheld/orientation=4
 
+[shader_globals]
+
+una_pasada={
+"type": "float",
+"value": 0.0
+}
+una_niebla={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+una_niebla_r={
+"type": "vec4",
+"value": Vector4(0, 1, 1, 0)
+}
+sombra_fija={
+"type": "sampler2D",
+"value": ""
+}
+sombra_fija_m={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

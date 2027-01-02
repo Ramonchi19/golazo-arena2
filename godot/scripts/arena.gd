@@ -18,16 +18,17 @@ func lambert_shader(blend: int, scissor: bool, unlit: bool, dbl: bool, nodw: boo
 	if blend == 0 or blend == 1: rm.append("depth_draw_never")
 	var c := "shader_type spatial;\nrender_mode %s;\n" % ", ".join(rm)
 	c += "uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;\nuniform vec4 col : source_color = vec4(1.0);\nuniform float use_tex = 0.0;\nuniform float use_vc = 0.0;\nuniform vec2 uvs = vec2(1.0);\nuniform vec2 uvo = vec2(0.0);\nuniform vec3 emi = vec3(0.0);\nuniform float cut = 0.5;\nuniform vec3 fill = vec3(0.0); uniform vec3 fill_low = vec3(0.0); uniform float oro_k = 0.0;\n"
+	if not unlit: c += '#include "res://shaders/inc/una_pasada.gdshaderinc"\n'
 	c += "uniform vec3 hs : source_color; uniform vec3 hg : source_color; uniform float hi; uniform vec3 sc : source_color; uniform float si;\n"
 	c += "uniform vec4 pl_pos[8]; uniform vec4 pl_col[8]; uniform int pl_n = 0;\nvec3 pl_sum(vec3 p, vec3 n){ vec3 s = vec3(0.0); for (int i = 0; i < 8; i++){ if (i >= pl_n) break; vec3 d = pl_pos[i].xyz - p; float L = length(d); float f = pl_pos[i].w > 0.0 ? pow(clamp(1.0 - L / pl_pos[i].w, 0.0, 1.0), pl_col[i].w) : 1.0; s += pl_col[i].rgb * f * max(dot(n, d / max(L, 1e-4)), 0.0); } return s; }\nvarying vec3 wn; varying vec3 plv; varying vec4 vc; varying vec3 wpos;\nvoid vertex(){ wn = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wpos = wp; plv = pl_sum(wp, normalize(wn)); vc = COLOR; }\n"
 	c += "void fragment(){ vec4 a = col; if (use_tex > 0.5) a *= texture(tex, UV * uvs + uvo); if (use_vc > 0.5) a.rgb *= vc.rgb;\n float am = clamp((a.r + a.g) * 0.5 - a.b, 0.0, 1.0); a.rgb = mix(a.rgb, mix(vec3(dot(a.rgb, vec3(0.3, 0.55, 0.15))), a.rgb, 0.55) * vec3(1.0, 0.96, 0.88), oro_k * smoothstep(0.12, 0.4, am) * step(a.r, a.g * 1.35));\n"
 	if unlit: c += " ALBEDO = a.rgb;"
-	else: c += " ALBEDO = a.rgb; vec3 n = normalize(wn); if (!FRONT_FACING) n = -n; EMISSION = a.rgb * (mix(hg, hs, 0.5 * n.y + 0.5) * hi + plv) + emi;\n float stz = max(smoothstep(16.5, 19.0, abs(wpos.z)), smoothstep(34.5, 37.0, abs(wpos.x))) * (1.0 - smoothstep(60.0, 110.0, length(wpos.xz)));\n EMISSION += a.rgb * (fill + fill_low * (1.0 - smoothstep(0.0, 4.0, wpos.y))) * stz;"
+	else: c += " ALBEDO = a.rgb; vec3 n = normalize(wn); if (!FRONT_FACING) n = -n; EMISSION = a.rgb * (mix(hg, hs, 0.5 * n.y + 0.5) * hi + plv) + emi;\n float stz = max(smoothstep(16.5, 19.0, abs(wpos.z)), smoothstep(34.5, 37.0, abs(wpos.x))) * (1.0 - smoothstep(60.0, 110.0, length(wpos.xz)));\n EMISSION += a.rgb * (fill + fill_low * (1.0 - smoothstep(0.0, 4.0, wpos.y))) * stz; v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));"
 	if scissor: c += " ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = cut;"
 	elif blend >= 0 and blend != 3: c += " ALPHA = a.a;"
 	c += " }\n"
 	if not unlit:
-		c += "void light(){ float nl = max(dot(NORMAL, LIGHT), 0.0); if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sc * si * nl * ATTENUATION; }\n"
+		c += "void light(){ float nl = max(dot(NORMAL, LIGHT), 0.0); if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sc * si * nl * ATTENUATION); }\n"
 	var sh := Shader.new(); sh.code = c; _sh[key] = sh
 	return sh
 

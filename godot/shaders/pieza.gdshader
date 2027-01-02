@@ -1,6 +1,7 @@
 // v368: piezas de Tripo de Entrenamiento: su propia textura, con el pasto llevado al tono de la cancha (y matitas arriba) y la tierra menos quemada
 shader_type spatial;
 render_mode specular_disabled, diffuse_lambert, cull_disabled;
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D matas : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 verde : source_color = vec3(0.5, 0.6, 0.25);
@@ -29,5 +30,6 @@ void fragment(){
 	c = mix(tierra, pasto, g) * tinta; ALBEDO = c * (1.0 - fu);
 	EMISSION = c * (mix(hg, hs, 0.5 * n.y + 0.5) * hi + rebote * rebote_k * cancha + vec3(1.0, 0.50, 0.20) * calor * calor_k * (0.94 + 0.06 * sin(TIME * 8.0 + wp.x * 0.5))) + fu * fuego_col * 1.3 + cb * br * (0.88 + 0.12 * sin(TIME * 1.6 + wp.x)); ROUGHNESS = 1.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
-void light(){ if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sc * si * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION; }
+void light(){ if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sc * si * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION); }

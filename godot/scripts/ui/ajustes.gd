@@ -19,7 +19,7 @@ func _ready() -> void:
 		MW.sw(g, Rect2(0, 34, cw, 80), ["SÍ", "NO"], 0 if int(D.aj[k]) == 1 else 1, 32, func(s): D.aj[k] = 1 if s == 0 else 0; Partida.guardar())
 	var g5 := Control.new(); g5.position = Vector2(160 + 4 * (cw + 24), 418); g5.size = Vector2(cw, 120); st.add_child(g5); W.entra(g5, "u", 6)
 	W.t(g5, "GRÁFICOS", Rect2(0, 0, cw, 26), 24, "xs", Color("cfe0ff"), HORIZONTAL_ALIGNMENT_CENTER)
-	MW.sw(g5, Rect2(0, 34, cw, 80), ["BAJA", "MEDIA", "ALTA"], int(D.aj.graficos), 20, func(s): D.aj.graficos = s; Partida.guardar())
+	MW.sw(g5, Rect2(0, 34, cw, 80), ["BAJA", "MEDIA", "ALTA"], int(D.aj.graficos), 20, func(s): D.aj.graficos = s; D.erase("auto"); Partida.guardar())
 	var bts := ["IDIOMA\nESPAÑOL", "CONTROLES", "CÓMO JUGAR", "AYUDA Y\nSOPORTE", "CRÉDITOS", "PRIVACIDAD", "CONDICIONES", "PRUEBA DE\nCONEXIÓN", "CUENTA\nGOOGLE ✓", "CERRAR\nSESIÓN"]
 	for i in bts.size():
 		var x := 160 + (i % 5) * (cw + 24); var y := 556 + (i / 5) * (108 + 24)

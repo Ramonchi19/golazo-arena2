@@ -39,7 +39,7 @@ func dobla(id: String, u: float, w: float, s0: float, d: float, h: float, y: flo
 		var q := V[i]; var uu := u + sg * clampf((q.x - cx) / bb.size.x, -.5, .5) * w; var ss := s0 + (bb.end.z - q.z) / bb.size.z * d; var E := en(uu, ss); var f: Vector3 = E[1]; var tx := Vector3.UP.cross(-f).normalized()
 		v2[i] = (E[0] as Vector3) + Vector3.UP * (y + (q.y - bb.position.y) / bb.size.y * h); var m := Vector3(N[i].x * bb.size.x / w, N[i].y * bb.size.y / h, N[i].z * bb.size.z / d); n2[i] = (tx * m.x + Vector3.UP * m.y - f * m.z).normalized()
 	var J := PackedInt32Array(); J.resize(I.size())
-	for i in I.size(): J[i] = I[i] + k0
+	for i in I.size(): J[i] = I[i]
 	(D[0] as Array).append([v2, n2, A[Mesh.ARRAY_TEX_UV], J]); D[1] = k0 + V.size()
 func tramo(u: float, w: float, s0: float, y: float, paso: float) -> void:   # un tramo de grada con su gente
 	dobla(GP, u, w, s0, HO, AL, y)
@@ -94,10 +94,17 @@ const MY := 8.0; const MH := 5.4   # altura y alto de la muralla
 const AN := 1.35   # ancho del canal
 func junta(con_sombra: Array) -> void:   # une todos los tramos curvados de cada pieza en una sola malla
 	for id in dob:
-		var pv := PackedVector3Array(); var pn := PackedVector3Array(); var pu := PackedVector2Array(); var pi := PackedInt32Array()
-		for q in dob[id][0]: pv.append_array(q[0]); pn.append_array(q[1]); pu.append_array(q[2]); pi.append_array(q[3])
-		var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = pv; A[Mesh.ARRAY_NORMAL] = pn; A[Mesh.ARRAY_TEX_UV] = pu; A[Mesh.ARRAY_INDEX] = pi; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
-		var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = mate(id); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if id in con_sombra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ar.add_child(mi)
+		var G := {}   # v398: por cuadros de terreno, para no dibujar la grada que queda fuera de la cámara
+		for q in dob[id][0]:
+			var ce: AABB = AABB(q[0][0], Vector3.ZERO).expand(q[0][q[0].size() / 2]).expand(q[0][q[0].size() - 1]); var k := Reparte.celda(ce.get_center()); G[k] = G.get(k, []) + [q]
+		for k in G:
+			var pv := PackedVector3Array(); var pn := PackedVector3Array(); var pu := PackedVector2Array(); var pi := PackedInt32Array()
+			for q in G[k]:
+				var k0 := pv.size(); var ix: PackedInt32Array = q[3]
+				for i in ix.size(): ix[i] += k0
+				pv.append_array(q[0]); pn.append_array(q[1]); pu.append_array(q[2]); pi.append_array(ix)
+			var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = pv; A[Mesh.ARRAY_NORMAL] = pn; A[Mesh.ARRAY_TEX_UV] = pu; A[Mesh.ARRAY_INDEX] = pi; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
+			var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = mate(id); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if id in con_sombra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ar.add_child(mi)
 func hacer() -> void:
 	rng.seed = 51; nz.seed = 5; nz.frequency = .11; ruta(); mat = ShaderMaterial.new(); mat.shader = load("res://shaders/costa.gdshader"); var P := ar.prof
 	mat.set_shader_parameter("ruido", load("res://arenas/ruido.png")); mat.set_shader_parameter("matas", load("res://arenas/pasto_matas.png")); mat.set_shader_parameter("capas", load("res://arenas/capas.png"))

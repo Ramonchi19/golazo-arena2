@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode cull_back, specular_disabled, ambient_light_disabled;
 
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform vec3 hemi_sky : source_color = vec3(0.863, 0.863, 0.918);
 uniform vec3 hemi_ground : source_color = vec3(0.549, 0.604, 0.29);
@@ -125,6 +126,7 @@ void fragment() {
 		float tw = step(0.985, gl) * (0.5 + 0.5 * sin(TIME * 6.0 + gl * 80.0));
 		EMISSION = mix(EMISSION, EMISSION * 1.15 + vec3(0.05, 0.1, 0.16), hielo) + vec3(1.0) * tw * hielo * 1.4;
 	}
+	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize(wn));
 }
 
 void light() {
@@ -138,13 +140,13 @@ void light() {
 	vec3 sss = vec3(0.35, 0.08, 0.02) * z_skin * clamp(1.0 - abs(nl) * 2.5, 0.0, 1.0);
 	// contraste de luz principal (como el toon de la web, más suave)
 	d *= mix(shade, 1.1, smoothstep(-0.2, 0.6, nl));
-	DIFFUSE_LIGHT += s * (d + sss);
+	vec3 dl = s * (d + sss);
 	// tela: pelusa que se ilumina en las orillas
 	float vn = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	DIFFUSE_LIGHT += s * z_cloth * pow(1.0 - vn, 4.0) * 0.45 * clamp(nl + 0.5, 0.0, 1.0);
+	dl += s * z_cloth * pow(1.0 - vn, 4.0) * 0.45 * clamp(nl + 0.5, 0.0, 1.0);
 	// brillo: piel suave, botas/plástico marcado
 	vec3 H = normalize(LIGHT + VIEW);
 	float shp = mix(18.0, 110.0, z_gloss);
 	float sp = pow(max(dot(NORMAL, H), 0.0), shp) * (spec * 2.0 + z_skin * 0.12 + z_gloss * 0.55) * (1.0 - z_cloth * 0.85);
-	SPECULAR_LIGHT += s * sp * lam;
+	SPECULAR_LIGHT += LIGHT_IS_DIRECTIONAL ? up_sol(ALBEDO * dl + s * sp * lam) : ALBEDO * dl + s * sp * lam;
 }

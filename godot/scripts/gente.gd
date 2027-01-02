@@ -19,6 +19,11 @@ var clip := {}
 var dirty := true
 var count := 0
 var flag_mat: ShaderMaterial
+static var DETALLE := 2   # qué malla usa el público
+func detalle(n: int) -> void:
+	DETALLE = n
+	for sp in SP:
+		if sp.mallas[n]: sp.mm.mesh = sp.mallas[n]
 var mats: Array = []
 
 const VAT := """
@@ -33,9 +38,10 @@ float gzShorts(vec3 c, float z){ float l = dot(c, vec3(.333)); return (z > .5 &&
 vec3 gzToy(vec3 c){ float l = dot(c, vec3(.299, .587, .114)); c = mix(vec3(l), c, 1.22); return clamp(c * 1.08, 0.0, .9); }
 """
 const LIGHT := """
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform vec3 hs : source_color; uniform vec3 hg : source_color; uniform float hi; uniform vec3 sc : source_color; uniform float si;
 uniform vec4 pl_pos[8]; uniform vec4 pl_col[8]; uniform int pl_n = 0;
-void light(){ if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sc * si * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION; }
+void light(){ if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sc * si * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION); }
 """
 
 func _shader_fan() -> Shader:
@@ -59,7 +65,7 @@ void fragment(){
 	tc = min(gzToy(tc), vec3(.9)); tc = pow(max(tc, vec3(0.0)), vec3(2.2));
 	tc = mix(vec3(dot(tc, vec3(.3, .59, .11))), tc, gz_sat) * gz_ton;
 	ALBEDO = tc; vec3 n = normalize(wn); if (!FRONT_FACING) n = -n;
-	EMISSION = tc * mix(hg, hs, .5 * n.y + .5) * hi + tc * .1;
+	EMISSION = tc * mix(hg, hs, .5 * n.y + .5) * hi + tc * .1; v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
 """
 	var sh := Shader.new(); sh.code = c; return sh
@@ -100,7 +106,7 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 	count = pos.size()
 	var tot := 0.0; var cum := []
 	for s in allowed: tot += float(s.get("peso", .8 if ar.E.has("gorro_extra") and s.name.begins_with("hongo") else MIX.get(s.name, 1.0))); cum.append(tot)
-	var sh := _shader_fan(); var fps: float = m.fps
+	var sh := _shader_fan(); var fps: float = m.fps; var LIG: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://arenas/gente/ligeros.json"))
 	for s in allowed:
 		var bytes := FileAccess.get_file_as_bytes("res://arenas/gente/%s.vat" % s.name)
 		var nv: int = s.nv; var nt: int = s.nt; var nf: int = m.nf; var o: Array = s.off
@@ -115,14 +121,29 @@ func setup(ar: Arena, arena_n: int, kits: Array) -> void:
 		# three usa la cara al revés que Godot: se invierte el orden de cada triángulo
 		for t in nt:
 			var a := IDX[t * 3 + 1]; IDX[t * 3 + 1] = IDX[t * 3 + 2]; IDX[t * 3 + 2] = a
-		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_TEX_UV2] = U2; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_INDEX] = IDX
-		var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		am.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 3, 2))
+		# v397: tres mallas por especie. 0 = completa (~1900 triángulos), 1 = ligera (~480), 2 = mínima (~240). A la distancia de la cámara
+		# la ligera se ve igual; con la completa el público solo eran 4.8 millones de triángulos por cuadro y la tablet iba a 3 por segundo
+		var mallas := [null, null, null]
+		for nv_ in 3:
+			if nv_ == 0 and DETALLE != 0: continue
+			var ID2: PackedInt32Array = IDX
+			if nv_ > 0:
+				ID2 = PackedInt32Array(LIG[s.name][nv_ - 1])
+				for t in ID2.size() / 3:
+					var a2 := ID2[t * 3 + 1]; ID2[t * 3 + 1] = ID2[t * 3 + 2]; ID2[t * 3 + 2] = a2
+			var ma := {}; var v_ := PackedVector3Array(); var u_ := PackedVector2Array(); var w_ := PackedVector2Array(); var n_ := PackedVector3Array()
+			for k in ID2.size():   # solo los vértices que usa
+				var i0: int = ID2[k]
+				if not ma.has(i0): ma[i0] = v_.size(); v_.append(V[i0]); u_.append(U[i0]); w_.append(U2[i0]); n_.append(N[i0])
+				ID2[k] = ma[i0]
+			var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v_; arr[Mesh.ARRAY_TEX_UV] = u_; arr[Mesh.ARRAY_TEX_UV2] = w_; arr[Mesh.ARRAY_NORMAL] = n_; arr[Mesh.ARRAY_INDEX] = ID2
+			var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			am.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 3, 2)); mallas[nv_] = am
 		var mt := ShaderMaterial.new(); mt.shader = sh
 		mt.set_shader_parameter("tA", ImageTexture.create_from_image(ia)); mt.set_shader_parameter("tB", ImageTexture.create_from_image(ib))
 		mt.set_shader_parameter("uMin", Vector3(s.min[0], s.min[1], s.min[2])); mt.set_shader_parameter("uSc", Vector3(s.scale[0], s.scale[1], s.scale[2]))
 		mt.set_shader_parameter("uFps", fps); mt.set_shader_parameter("tex", textura(ar, s)); arena._light_params(mt); _penumbra(mt); mats.append(mt)
-		for sec in 4: SP.append({"s": s, "mesh": am, "mat": mt, "list": []})   # v377: por cuartos de estadio, así la cámara no dibuja la gente que no ve
+		for sec in 4: SP.append({"s": s, "mesh": mallas[DETALLE], "mallas": mallas, "mat": mt, "list": []})   # v377: por cuartos de estadio, así la cámara no dibuja la gente que no ve
 	for p in pos:
 		var r := randf() * tot; var si := 0
 		while si < cum.size() - 1 and r >= cum[si]: si += 1
@@ -193,7 +214,7 @@ func _flags() -> void:
 	c += """void fragment(){ bool t1 = vTm > .5; vec3 a = t1 ? uFa1 : uFa0; vec3 b = t1 ? uFb1 : uFb0; float m;
 	if (vPat < .5) m = step(.5, vF.x); else if (vPat < 1.5) m = step(.333, vF.y) * step(vF.y, .667); else m = step(.5, fract((vF.x + vF.y * .6) * 1.5));
 	vec3 col = mix(a, b, m); if (vPole > .5) col = vec3(.55, .5, .45); col = pow(col, vec3(2.2));
-	ALBEDO = col; vec3 n = normalize(wn); if (!FRONT_FACING) n = -n; EMISSION = col * mix(hg, hs, .5 * n.y + .5) * hi; }
+	ALBEDO = col; vec3 n = normalize(wn); if (!FRONT_FACING) n = -n; EMISSION = col * mix(hg, hs, .5 * n.y + .5) * hi; v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz)); }
 """
 	var sh := Shader.new(); sh.code = c; flag_mat = ShaderMaterial.new(); flag_mat.shader = sh; arena._light_params(flag_mat); _penumbra(flag_mat)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = fl.size()
@@ -217,17 +238,23 @@ func tick(dt: float) -> void:
 	T += dt
 	for mt in mats: mt.set_shader_parameter("uT", T)
 	if flag_mat: flag_mat.set_shader_parameter("uT", T)
-	for h in H:
-		if h.cur != "" and T > h.until: h.cur = ""; dirty = true
-		h.sw -= dt
-		if h.sw < 0 and not h.keep:
-			h.sw = 8 + randf() * 16; var r := randf(); h.base = "normal" if r < .35 else ("manos" if r < .65 else "brinquitos"); dirty = true
-	if not dirty: return
-	dirty = false
-	for sp in SP:
-		for h in sp.list:
-			var c: Dictionary = clip.get(h.cur if h.cur != "" else h.base, clip.normal)
-			sp.mm.set_instance_custom_data(h.k, Color(c.start, c.n, h.rate, h.ph))
+	# v397: antes, cada vez que UNO cambiaba de gesto se reescribían los 2,500 (2.5 ms de procesador por cuadro). Ahora solo el que cambia, y se
+	# revisa a una octava parte del público por cuadro
+	if dirty:
+		dirty = false
+		for h in H: _gesto(h)
+		return
+	_tu = (_tu + 1) % 8; var i := _tu
+	while i < H.size():
+		var h: Dictionary = H[i]; i += 8; var ca := false
+		if h.cur != "" and T > h.until: h.cur = ""; ca = true
+		if T > h.sw and not h.keep:
+			h.sw = T + 8 + randf() * 16; var r := randf(); h.base = "normal" if r < .35 else ("manos" if r < .65 else "brinquitos"); ca = true
+		if ca: _gesto(h)
+var _tu := 0
+func _gesto(h: Dictionary) -> void:
+	var c: Dictionary = clip.get(h.cur if h.cur != "" else h.base, clip.normal)
+	SP[h.sp].mm.set_instance_custom_data(h.k, Color(c.start, c.n, h.rate, h.ph))
 
 # público en penumbra (volcán): menos luz para que la cancha resalte
 func _penumbra(mt: ShaderMaterial) -> void:

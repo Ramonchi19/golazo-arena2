@@ -3,6 +3,7 @@
 // de la referencia) y líneas blanco hueso. Sombras definidas y oscuras.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform sampler2D g1 : filter_linear_mipmap_anisotropic;
 uniform sampler2D hojas : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D pintada : source_color, filter_linear_mipmap_anisotropic;   // cancha pintada completa (22 nov)
@@ -200,7 +201,8 @@ void fragment() {
 	vec3 br = brillo_col * brillo_k * smoothstep(0.02, 0.5, graz) * (1.0 + 0.6 * st * poda_k * 4.0);
 	ALBEDO = c;
 	EMISSION = c * amb * amb_k * (1.0 - sombra_k) + br * c * (1.0 - ln * 0.7) + lava_col * glow * c * 1.4 + (usa_tile || fino ? rojo_g * c * 1.4 : vec3(0.0));
+	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
 void light() {
-	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += sol * (sol_k + sombra_k * amb_k / 0.75) * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION;
+	if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * sol * (sol_k + sombra_k * amb_k / 0.75) * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION);
 }

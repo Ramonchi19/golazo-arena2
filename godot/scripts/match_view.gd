@@ -48,19 +48,23 @@ var gente: Gente
 var amb: Ambient
 
 var mira_on := true
-func _exit_tree() -> void: get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP   # los menús están hechos para 16:9
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("una_pasada", 0.0); Titan.LIGERO = false
+	if auto_n >= 0: get_viewport().scaling_3d_scale = 1.0
+	get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP   # los menús están hechos para 16:9
 func _ready() -> void:
 	get_tree().root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND   # v362: el partido llena la pantalla en celulares anchos y tabletas (sin franjas)
 	Loco.limpiar()
-	mira_on = int(Partida.datos().get("aj", {}).get("graficos", 2)) > 0
+	mira_on = true
 	arena = Arena.new(); add_child(arena); arena.setup(arena_name, OS.get_environment("ATARDECER") == "")
 	add_child(arena.grade_layer())
-	# Ajustes: calidad BAJA = sin sombras, sin brillo y sin antialias; MEDIA = sin brillo; SOMBRAS NO = sin sombras
-	var AJ: Dictionary = Partida.datos().get("aj", {}); var gq := int(AJ.get("graficos", 2)); calidad = gq
-	if gq == 0 or int(AJ.get("sombras", 1)) == 0: arena.sun.shadow_enabled = false
-	if gq <= 1: arena.env.glow_enabled = false
-	if gq == 0: get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-	Titan.PBR = gq >= 2 and OS.get_environment("TITAN_VIEJO") == ""   # v307: material con luz real solo en calidad alta
+	_una_pasada()
+	# Ajustes (v398): ALTA = completa; MEDIA y BAJA solo bajan un poco la nitidez del mundo 3D (ver AUTO). Nunca hay una versión fea: luz, brillo,
+	# sombras y materiales van completos en las tres. SOMBRAS NO = sin sombras de los titanes
+	var AJ: Dictionary = Partida.datos().get("aj", {}); var gq := int(AJ.get("graficos", 2)); calidad = 2
+	if int(AJ.get("sombras", 1)) == 0: _sin_sombras()
+	if gq < 2 or OS.has_feature("mobile") or OS.get_environment("NIVEL_AUTO") != "": _auto_ini(gq)
+	Titan.PBR = OS.get_environment("TITAN_VIEJO") == ""   # v307: material con luz real solo en calidad alta
 	var D: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cards.json"))
 	var C: Dictionary = D.cards
 	var P := Partida.datos()   # alineación y mazo que eligió el jugador en PLANTILLA
@@ -100,14 +104,17 @@ func _ready() -> void:
 		var kv: Dictionary = KJ[kits[i]].get("V", {}); amb.TS[i] = Color(kv.get("c2", "#ffffff"))
 	gente = Gente.new(); add_child(gente)
 	if OS.get_environment("NOGENTE") == "": gente.setup(arena, ARENA_N.get(arena_name, 15), kits)
+	Titan.LIGERO = OS.get_environment("PESADO") == ""
 	for p in sim.players:
 		var t := Titan.new(); add_child(t); t.setup(p.card.id, kits[p.team], Titan.DEFNUM.get(p.card.id, 10))
-		for m in t.mats: arena.titan_light(m)
+		for m in t.mats:
+			arena.titan_light(m)
+			if somb_m: m.next_pass = somb_m
 		titans[p] = t
 		sombras[p] = _sombra()
 		t.play("gk_base" if p.gk else "idle", 0.0)
 		if p.gk: gk2s[p] = GK2.new(t, sim); gk2s[p].cae_cb = func(q: Vector3, d: Vector3, fz: float): pv.caida_pasto(q.x, q.z, d, fz)
-	_make_ball(); _make_ring()
+	_make_ball(); _make_ring(); _pinta_escenario()
 	cam = Camera3D.new(); add_child(cam); cam.fov = 34; cam.near = 1.5; cam.far = 1000.0; cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	_make_ui()
 	_sync(0.0, true)
@@ -137,7 +144,7 @@ func _make_ball() -> void:
 		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = NN; arr[Mesh.ARRAY_TEX_UV] = UV; arr[Mesh.ARRAY_INDEX] = I
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/ball.gdshader")
-		m.set_shader_parameter("tex", load("res://ball/cara%d.png" % f)); m.set_shader_parameter("glow", load("res://ball/brillo%d.png" % f)); arena._light_params(m)
+		m.set_shader_parameter("tex", load("res://ball/cara%d.png" % f)); m.set_shader_parameter("glow", load("res://ball/brillo%d.png" % f)); arena._light_params(m); m.next_pass = somb_m
 		am.surface_set_material(f, m)
 	ball_mesh = MeshInstance3D.new(); ball_mesh.mesh = am; add_child(ball_mesh)
 	var vm := StandardMaterial3D.new(); vm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; vm.no_depth_test = true; vm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -547,6 +554,88 @@ func _keys() -> void:
 	sim.joy.x = v.x; sim.joy.y = v.y
 
 # ---------- cada cuadro ----------
+# ================== v398: el estadio se dibuja una sola vez ==================
+# Con la sombra del sol prendida Godot dibuja todo dos veces. Aquí el sol ya no hace sombra: cada titán y el balón aplastan su silueta
+# sobre el pasto (shaders/sombra_plana) y los materiales suman la luz igual que antes (shaders/inc/una_pasada). Los materiales normales de Godot se cambian por shaders/mate.
+var somb_m: ShaderMaterial
+func _una_pasada() -> void:
+	if not arena.sun.shadow_enabled or arena.pasto_mat == null or OS.get_environment("DOS_PASADAS") != "": return
+	arena.sun.shadow_enabled = false; RenderingServer.global_shader_parameter_set("una_pasada", 1.0)
+	var en: Environment = arena.env; var nc := en.fog_light_color.srgb_to_linear() * en.fog_light_energy
+	RenderingServer.global_shader_parameter_set("una_niebla", Vector4(nc.r, nc.g, nc.b, en.fog_density if en.fog_enabled else 0.0)); RenderingServer.global_shader_parameter_set("una_niebla_r", Vector4(en.fog_depth_begin, en.fog_depth_end, en.fog_depth_curve, 0))
+	somb_m = ShaderMaterial.new(); somb_m.shader = load("res://shaders/sombra_plana.gdshader"); somb_m.render_priority = -1
+	var L: Vector3 = arena.sun.global_transform.basis.z.normalized(); somb_m.set_shader_parameter("sol", L)
+	# qué tanto oscurece: lo que le queda al pasto sin sol, en pantalla
+	var g := arena.pasto_mat; var N := func(k: String, x: float) -> float: var q = g.get_shader_parameter(k); return x if q == null else float(q)
+	var C := func(k: String, x: Color) -> Color: var q = g.get_shader_parameter(k); return (x if q == null else Color(q)).srgb_to_linear()
+	var A: Color = C.call("amb", Color(.55, .60, .70)); var S: Color = C.call("sol", Color(1.0, .96, .86)); var ak: float = N.call("amb_k", .52); var sk: float = N.call("sol_k", .6); var bk: float = N.call("sombra_k", 0.0)
+	var t := Vector3()
+	for i in 3:
+		var c: float = [.20, .33, .12][i]; var e: float = c * A[i] * ak * (1.0 - bk); var d := Color(c * S[i] * (sk + bk * ak / .75) * L.y, 0, 0).linear_to_srgb().r
+		t[i] = e / maxf(e + d, .01)
+	somb_m.set_shader_parameter("oscura", clampf(1.0 - (t.x + t.y * 2.0 + t.z) / 4.0 - .20, .40, .72))   # .20 menos: la de antes tenía la orilla suave
+	if OS.get_environment("VER") != "": print("FOT sombra ", somb_m.get_shader_parameter("oscura"))
+
+func _pinta_escenario() -> void:   # ya con las porterías puestas
+	if somb_m == null: return
+	var H := {}
+	for g in arena.find_children("*", "GeometryInstance3D", true, false) + nets.find_children("*", "GeometryInstance3D", true, false):
+		if g.material_override is BaseMaterial3D: g.material_override = _mate(g.material_override, H); continue
+		if g.material_override or not (g is MeshInstance3D or g is MultiMeshInstance3D): continue
+		if g is MeshInstance3D and g.mesh:
+			for i in g.mesh.get_surface_count(): var m = g.get_active_material(i); if m is BaseMaterial3D and m.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED: g.set_surface_override_material(i, _mate(m, H))
+		elif g is MultiMeshInstance3D and g.multimesh and g.multimesh.mesh and g.multimesh.mesh.get_surface_count() == 1: var m = g.multimesh.mesh.surface_get_material(0); if m is BaseMaterial3D: g.material_override = _mate(m, H)
+	if OS.get_environment("SIN_REPARTE") == "": var t0 := Time.get_ticks_msec(); Reparte.hace(arena); if OS.get_environment("VER") != "": print("FOT reparte ms ", Time.get_ticks_msec() - t0)
+	var sf := SombraFija.new(); add_child(sf); sf.pinta(arena, arena.sun.global_transform.basis.z.normalized(), nets)
+func _mate(m: BaseMaterial3D, H: Dictionary) -> Material:
+	if m.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or m.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED: return m
+	if H.has(m): return H[m]
+	var r := ShaderMaterial.new(); r.shader = load("res://shaders/mate.gdshader"); r.render_priority = m.render_priority; r.next_pass = m.next_pass; r.set_shader_parameter("col", m.albedo_color)
+	if m.albedo_texture: r.set_shader_parameter("tex", m.albedo_texture)
+	if m.emission_enabled: var e := m.emission.srgb_to_linear() * m.emission_energy_multiplier; r.set_shader_parameter("emi", Vector3(e.r, e.g, e.b))
+	r.set_shader_parameter("uvs", m.uv1_scale); r.set_shader_parameter("uvo", m.uv1_offset); r.set_shader_parameter("tri", 1.0 if m.uv1_triplanar else 0.0); r.set_shader_parameter("vc", 1.0 if m.vertex_color_use_as_albedo else 0.0)
+	r.set_shader_parameter("cara", [1.0, -1.0, 0.0][m.cull_mode]); H[m] = r; return r
+
+# ================== v397: el juego se acomoda al celular ==================
+# Mide cuánto tarda cada cuadro y, si el aparato no puede, baja un escalón: primero la nitidez del mundo 3D (los botones y letras no se tocan),
+# y el suavizado de orillas, hasta un piso que todavía se ve bien. Nunca sube a media jugada y se acuerda para el siguiente partido. Un celular que puede se queda en 0.
+const AUTO := [[1.0, 2, true, true, 2], [.9, 1, true, true, 2], [.8, 1, true, true, 2]]   # nitidez, suavizado, brillo, sombras, público. PISO pedido por el usuario: nunca una versión fea; luz, sombras, brillo y materiales SIEMPRE completos
+var auto_n := -1; var auto_l: Array = []; var auto_u := 0; var auto_s := 0.0; var auto_gq := 2
+func _auto_ini(gq: int) -> void:
+	auto_gq = gq; var D0: Dictionary = Partida.datos().get("auto", {})
+	if int(D0.get("v", 0)) == 398: auto_n = int(D0.get("n", 0))
+	else:
+		var g := RenderingServer.get_video_adapter_name().to_lower(); auto_n = 0   # gráficas modestas conocidas: empiezan abajo para que no arranque a tirones
+		for k in ["adreno (tm) 3", "adreno (tm) 4", "adreno (tm) 5", "adreno (tm) 60", "adreno (tm) 61", "mali-t", "mali-4", "mali-g31", "mali-g51", "mali-g52", "mali-g57", "powervr"]:
+			if g.contains(k): auto_n = 2
+	if OS.get_environment("NIVEL_AUTO") != "": auto_n = int(OS.get_environment("NIVEL_AUTO"))
+	auto_n = clampi(maxi(auto_n, 2 - auto_gq), 0, AUTO.size() - 1); _auto_pon()
+func _auto_pon() -> void:
+	var A: Array = AUTO[auto_n]; var v := get_viewport()
+	v.scaling_3d_scale = A[0]; v.msaa_3d = A[1] as Viewport.MSAA
+	if not A[2]: arena.env.glow_enabled = false
+	if not A[3]: _sin_sombras()
+	if gente: gente.detalle(A[4])
+	else: Gente.DETALLE = A[4]
+	auto_l.clear(); auto_u = 0; auto_s = -1.5   # deja pasar segundo y medio antes de volver a medir
+# sin sombras Godot junta la luz del sol de otra forma y todo salía un 20 % más oscuro: se compensa con la exposición
+func _sin_sombras() -> void:
+	if somb_m:
+		if int(Partida.datos().get("aj", {}).get("sombras", 1)) == 0: somb_m.set_shader_parameter("oscura", 0.0)
+		return
+	if arena.sun.shadow_enabled: arena.sun.shadow_enabled = false; arena.env.tonemap_exposure *= 1.6
+func _auto_tick() -> void:
+	var a := Time.get_ticks_usec(); var d := (a - auto_u) / 1000.0 if auto_u > 0 else 0.0; auto_u = a
+	if d <= 0.0 or d > 1500.0: return
+	auto_s += d / 1000.0
+	if auto_s < 0.0: return
+	auto_l.append(d)
+	if auto_s < 1.5 or auto_l.size() < 5: return
+	auto_l.sort(); var m: float = auto_l[auto_l.size() / 2]; auto_l.clear(); auto_s = 0.0   # el cuadro de en medio: un tirón suelto no cuenta
+	if m < 25.0 or auto_n >= AUTO.size() - 1: return
+	auto_n = mini(AUTO.size() - 1, auto_n + (1 if m < 45.0 else 2)); _auto_pon()
+	Partida.datos()["auto"] = {"v": 398, "n": auto_n}; Partida.guardar()
+
 func _process(dt: float) -> void:
 	_keys()
 	sim.step(dt)
@@ -575,7 +664,8 @@ func _process(dt: float) -> void:
 	_flechas_upd()
 	hud.text = "%d  %d:%02d  %d" % [sim.score[0], int(sim.time) / 60, int(sim.time) % 60, sim.score[1]]
 	_marcador_upd(dt)
-	fps_lbl.text = "%d c/s" % Engine.get_frames_per_second()
+	fps_lbl.text = ("%d c/s" % Engine.get_frames_per_second()) + (" · n%d" % auto_n if auto_n >= 0 else "")
+	if auto_n >= 0: _auto_tick()
 	ebar.size.x = 336.0 * sim.energy[0] / 10.0; elbl.text = str(int(sim.energy[0]))
 	for i in card_ui.size():
 		var k: String = sim.hands[0][i] if i < sim.hands[0].size() else ""

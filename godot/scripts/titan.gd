@@ -51,7 +51,8 @@ static func _forro(a: Array, cid: String) -> void:
 
 # Copia la malla agregando la posición de reposo (xyz) y el lado (normal z) en CUSTOM0
 static func rest_mesh(cid: String, src: Mesh, sk: Skin = null, esq: Skeleton3D = null) -> ArrayMesh:
-	if _meshes.has(cid): return _meshes[cid]
+	var lig: bool = LIGERO and FileAccess.file_exists("res://models/%s_lig.bin" % cid); var ck := cid + ("_lig" if lig else "")
+	if _meshes.has(ck): return _meshes[ck]
 	var am := ArrayMesh.new()
 	var aof := "res://models/%s_ao.bin" % cid
 	var aob: PackedByteArray = FileAccess.get_file_as_bytes(aof) if FileAccess.file_exists(aof) else PackedByteArray()
@@ -80,10 +81,30 @@ static func rest_mesh(cid: String, src: Mesh, sk: Skin = null, esq: Skeleton3D =
 		if i == 0 and FileAccess.file_exists("res://models/%s_forro.bin" % cid): _forro(a, cid)
 		var fl: int = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		if a[Mesh.ARRAY_BONES] != null and (a[Mesh.ARRAY_BONES] as PackedInt32Array).size() > (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4: fl |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+		if lig and i == 0: a = _aligera(a, cid)
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, fl)
 		am.surface_set_material(i, src.surface_get_material(i))
-	_meshes[cid] = am
+	_meshes[ck] = am
 	return am
+# v398: en el partido (titanes chicos en pantalla) se usa una malla de ~8 mil triángulos hecha con sus MISMOS puntos; en los menús, la completa.
+# Los índices se hornean con tools/claude/rend/horno_titanes.gd
+static var LIGERO := false
+static func _aligera(a: Array, cid: String) -> Array:
+	var ix := FileAccess.get_file_as_bytes("res://models/%s_lig.bin" % cid).to_int32_array(); var nv: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var nu := PackedInt32Array(); nu.resize(nv); nu.fill(-1); var vi := PackedInt32Array()
+	for k in ix.size():
+		var q := ix[k]
+		if nu[q] < 0: nu[q] = vi.size(); vi.append(q)
+		ix[k] = nu[q]
+	var r := a.duplicate()
+	for t in Mesh.ARRAY_MAX:
+		if t == Mesh.ARRAY_INDEX or a[t] == null: continue
+		var o = a[t]; var w: int = o.size() / nv; var n = o.duplicate(); n.resize(vi.size() * w)
+		for k in vi.size():
+			for j in w: n[k * w + j] = o[vi[k] * w + j]
+		r[t] = n
+	r[Mesh.ARRAY_INDEX] = ix
+	return r
 
 
 var id := ""

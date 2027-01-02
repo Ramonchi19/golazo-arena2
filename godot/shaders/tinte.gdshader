@@ -2,6 +2,7 @@
 // los acentos de color se quedan y los claros saturados (ventanas, lámparas) brillan.
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
+#include "res://shaders/inc/una_pasada.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 colm : source_color = vec4(1.0);
 uniform vec3 osc : source_color = vec3(0.16, 0.12, 0.22);
@@ -35,4 +36,6 @@ void fragment() {
 	ALBEDO = base;
 	EMISSION = t.rgb * g * glow_k + base * luz;
 	ROUGHNESS = 1.0;
+	v_emi = EMISSION; v_nie = up_nie(length(VERTEX)); v_som = up_fija((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
 }
+void light(){ if (LIGHT_IS_DIRECTIONAL) SPECULAR_LIGHT += up_sol(ALBEDO * LIGHT_COLOR / PI * max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION); }
